@@ -1,0 +1,199 @@
+You are a senior full-stack DevOps engineer.
+
+The NovaBank project setup has already been completed partially.
+
+YOUR TASK NOW:
+Start the FULL NovaBank application locally so I can VISUALLY TEST the application manually in the browser.
+
+IMPORTANT:
+Do NOT perform deep refactors anymore.
+Do NOT redesign architecture.
+Do NOT modify business logic unless startup is blocked.
+Focus ONLY on:
+- starting all required services
+- fixing runtime startup blockers if any
+- connecting frontend + backend correctly
+- making the UI accessible in browser
+- enabling manual testing
+
+==================================================
+CURRENT KNOWN STATE
+==================================================
+
+Backend:
+- Spring Boot 2.7.15
+- Java 17 compatible
+- Maven installed
+- MySQL installed
+- Backend port: 8070
+- DB name: demo_bank_v1
+- Backend already starts successfully
+- Registration issue already patched
+- Backend reachable via HTTP 200
+
+Frontend:
+- React + Redux
+- Expected frontend port: 3000
+- API calls target:
+  http://127.0.0.1:8070
+
+Database:
+- Running MySQL instance:
+  127.0.0.1:3307
+- Socket:
+  /tmp/mysql_novabank.sock
+
+Environment variables:
+DB_URL=jdbc:mysql://127.0.0.1:3307/demo_bank_v1
+DB_USERNAME=root
+DB_PASSWORD=
+PORT=8070
+
+==================================================
+PRIMARY GOAL
+==================================================
+
+Run:
+1. MySQL
+2. Spring Boot backend
+3. React frontend
+
+Then:
+- open browser-accessible URLs
+- validate frontend/backend integration
+- make app fully usable manually
+
+==================================================
+STEP 1 — VERIFY MYSQL
+==================================================
+
+Generate exact commands to:
+- verify MySQL process
+- verify DB exists
+- verify connection works
+- verify required tables exist
+
+If DB is not running:
+restart safely.
+
+==================================================
+STEP 2 — START BACKEND
+==================================================
+
+Generate EXACT terminal commands to:
+
+1. enter backend directory
+2. export required environment variables
+3. start Spring Boot app
+
+Use safest startup command.
+
+Then:
+- monitor logs
+- confirm successful startup
+- confirm server listening on 8070
+
+Generate:
+- expected success logs
+- backend test URLs
+
+==================================================
+STEP 3 — START FRONTEND
+==================================================
+
+Generate EXACT terminal commands to:
+
+1. enter frontend directory
+2. install dependencies if needed
+3. start React dev server
+
+Then:
+- verify React compiles successfully
+- verify frontend reachable in browser
+- verify API connection to backend
+
+Expected frontend URL:
+http://localhost:3000
+
+==================================================
+STEP 4 — FIX FRONTEND/BACKEND CONNECTION IF NEEDED
+==================================================
+
+If frontend cannot reach backend:
+- identify exact issue
+- fix safely
+
+Possible issues:
+- wrong API base URL
+- localhost mismatch
+- CORS issue
+- backend not reachable
+- auth header issue
+
+ONLY apply minimal safe fixes.
+
+==================================================
+STEP 5 — MANUAL TESTING FLOW
+==================================================
+
+After app is running generate:
+- browser URLs
+- manual testing checklist
+- sample registration data
+- sample login flow
+- sample transaction flow
+
+Test manually:
+1. registration
+2. login
+3. dashboard
+4. account history
+5. transactions
+6. transfer
+7. logout
+
+==================================================
+STEP 6 — VISUAL VERIFICATION
+==================================================
+
+Verify:
+- frontend renders correctly
+- no blank page
+- no React fatal errors
+- backend APIs respond
+- login page visible
+- dashboard loads after login
+- Redux updates correctly
+
+==================================================
+STEP 7 — COMMON FAILURE FIXES
+==================================================
+
+If startup errors occur:
+fix safely and explain:
+- npm dependency errors
+- React compile errors
+- backend port conflicts
+- DB connection errors
+- JWT issues
+- API fetch failures
+- CORS problems
+
+==================================================
+FINAL OUTPUT
+==================================================
+
+Provide:
+1. exact terminal commands in correct order
+2. backend URL
+3. frontend URL
+4. login credentials
+5. test flow
+6. common restart commands
+7. safest shutdown commands
+
+IMPORTANT:
+Act like a QA/dev environment engineer preparing a fintech platform for live demo testing.
+
+Do NOT stop at explanations.
+Actually get the frontend and backend running together for manual browser testing.
