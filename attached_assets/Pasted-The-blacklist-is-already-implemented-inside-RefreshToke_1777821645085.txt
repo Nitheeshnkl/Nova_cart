@@ -1,0 +1,25 @@
+The blacklist is already implemented inside RefreshTokenService from Step 4. This step verifies it is wired correctly and adds a blacklist check to the gateway authentication filter.
+CONTEXT:
+Blacklist key pattern: "blacklist:{token-value}"
+Blacklist value: "revoked"
+TTL = token's remaining lifetime
+The same single Redis instance at port 6379 is used by all services.
+The gateway currently validates tokens using JwtUtil.validateToken(). We need it to also check the Redis blacklist on every request.
+──────────────────────────────────────────────────────────────── TASK 1 — Add Redis dependency to novacart-gateway/pom.xml ──────────────────────────────────────────────────────────────── Open novacart-gateway/pom.xml. Add inside <dependencies> — NO version tag:
+<dependency> <groupId>org.springframework.boot</groupId> <artifactId>spring-boot-starter-data-redis</artifactId> </dependency>
+──────────────────────────────────────────────────────────────── TASK 2 — Add Redis config to gateway application.yml ──────────────────────────────────────────────────────────────── Open novacart-gateway/src/main/resources/application.yml. Add inside the existing spring: block:
+redis: host: ${SPRING_REDIS_HOST:redis} port: ${SPRING_REDIS_PORT:6379}
+──────────────────────────────────────────────────────────────── TASK 3 — Create RedisConfig in the gateway ──────────────────────────────────────────────────────────────── Create new file at: com/novacart/gateway/config/RedisConfig.java
+package com.novacart.gateway.config;
+import org.springframework.context.annotation.Bean; import org.springframework.context.annotation.Configuration; import org.springframework.data.redis.connection.RedisConnectionFactory; import org.springframework.data.redis.core.StringRedisTemplate;
+@Configuration public class RedisConfig { @Bean public StringRedisTemplate stringRedisTemplate(RedisConnectionFactory factory) { return new StringRedisTemplate(factory); } }
+──────────────────────────────────────────────────────────────── TASK 4 — Update existing AuthenticationFilter to check blacklist ──────────────────────────────────────────────────────────────── Open the existing AuthenticationFilter.java in the gateway. DO NOT change any existing logic.
+Inject StringRedisTemplate via @Autowired or constructor injection.
+Find the location where the token is validated (the call to jwtUtil.validateToken()). Immediately AFTER the token is extracted from the cookie and BEFORE the downstream request proceeds, add this check:
+String blacklistKey = "blacklist:" + token; if (Boolean.TRUE.equals(redisTemplate.hasKey(blacklistKey))) { exchange.getResponse().setStatusCode(HttpStatus.UNAUTHORIZED); return exchange.getResponse().setComplete(); }
+This ensures that blacklisted access tokens (from logout) are rejected at the gateway before reaching any service.
+──────────────────────────────────────────────────────────────── TASK 5 — Add Redis env vars to gateway in docker-compose.yml ──────────────────────────────────────────────────────────────── Open docker-compose.yml. Find the novacart-gateway container definition. Add to its environment block:
+SPRING_REDIS_HOST=redis
+SPRING_REDIS_PORT=6379
+Add redis to the gateway's depends_on if not already present.
+──────────────────────────────────────────────────────────────── STOP HERE. Do not proceed to Step 6 until this checklist passes: ──────────────────────────────────────────────────────────────── [ ] novacart-gateway builds with: mvn clean package -pl novacart-gateway [ ] Existing protected endpoints still work normally (no regression) [ ] Redis CLI command: KEYS blacklist:* (should be empty before any logout) [ ] If you manually set a blacklist key in Redis and then call a protected endpoint with that token, you get 401 from the gateway

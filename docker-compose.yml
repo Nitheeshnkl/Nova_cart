@@ -135,6 +135,7 @@ services:
     depends_on:
       - kafka
       - novacart-registry
+      - redis
     ports:
       - "9191:9191"
     environment:
@@ -144,6 +145,8 @@ services:
       JWT_SECRET: ${JWT_SECRET:defaultSecretKeyForDockerDevOnlyNeedToBeLongEnough}
       JWT_EXPIRATION: ${JWT_EXPIRATION:1800000}
       JWT_REFRESH_EXPIRATION: ${JWT_REFRESH_EXPIRATION:604800000}
+      SPRING_REDIS_HOST: redis
+      SPRING_REDIS_PORT: 6379
     networks:
       - shop-network
 

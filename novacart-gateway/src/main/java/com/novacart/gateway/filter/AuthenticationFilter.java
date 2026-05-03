@@ -6,8 +6,8 @@ import com.novacart.common.dto.ApiResponse;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cloud.gateway.filter.GatewayFilter;
 import org.springframework.cloud.gateway.filter.factory.AbstractGatewayFilterFactory;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.server.reactive.ServerHttpRequest;
@@ -27,7 +27,10 @@ public class AuthenticationFilter extends AbstractGatewayFilterFactory<Authentic
     private JwtUtil jwtUtil;
 
     @Autowired
-    private ObjectMapper objectMapper;  // Sử dụng để serialize ApiResponse
+    private ObjectMapper objectMapper;
+
+    @Autowired
+    private StringRedisTemplate redisTemplate;
 
     public AuthenticationFilter() {
         super(Config.class);
@@ -43,14 +46,18 @@ public class AuthenticationFilter extends AbstractGatewayFilterFactory<Authentic
                     return this.onError(exchange, "Missing cookies", HttpStatus.UNAUTHORIZED);
                 }
 
-                // Lấy token từ cookie
                 String token = extractTokenFromCookies(exchange.getRequest());
                 if (token == null) {
                     return this.onError(exchange, "Missing or invalid token in cookies", HttpStatus.UNAUTHORIZED);
                 }
 
+                String blacklistKey = "blacklist:" + token;
+                if (Boolean.TRUE.equals(redisTemplate.hasKey(blacklistKey))) {
+                    exchange.getResponse().setStatusCode(HttpStatus.UNAUTHORIZED);
+                    return exchange.getResponse().setComplete();
+                }
+
                 try {
-                    // Kiểm tra tính hợp lệ của token
                     jwtUtil.validateToken(token);
                 } catch (Exception e) {
                     return this.onError(exchange, "Unauthorized access", HttpStatus.UNAUTHORIZED);
