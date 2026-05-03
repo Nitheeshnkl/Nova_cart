@@ -19,6 +19,8 @@ public class JwtServiceImpl implements JwtService {
     @org.springframework.beans.factory.annotation.Value("${jwt.secret}")
     private String SECRET;
 
+    private static final long REFRESH_TOKEN_EXPIRY_MS = 7L * 24 * 60 * 60 * 1000;
+
     @Override
     public void validateToken(String token) {
         try {
@@ -49,14 +51,49 @@ public class JwtServiceImpl implements JwtService {
                 .signWith(getSignKey(), SignatureAlgorithm.HS256).compact();
     }
 
+    @Override
+    public String generateToken(String username) {
+        return Jwts.builder()
+                .setSubject(username)
+                .setIssuedAt(new Date())
+                .setExpiration(new Date(System.currentTimeMillis() + 1000 * 60 * 30))
+                .signWith(getSignKey(), SignatureAlgorithm.HS256)
+                .compact();
+    }
+
+    @Override
+    public String generateRefreshToken(String username) {
+        return Jwts.builder()
+                .setSubject(username)
+                .setIssuedAt(new Date())
+                .setExpiration(new Date(System.currentTimeMillis() + REFRESH_TOKEN_EXPIRY_MS))
+                .signWith(getSignKey(), SignatureAlgorithm.HS256)
+                .compact();
+    }
+
+    @Override
+    public boolean validateRefreshToken(String token) {
+        try {
+            Jwts.parser().verifyWith(getSecretKey()).build().parseSignedClaims(token);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    @Override
+    public String getUsernameFromRefreshToken(String token) {
+        return Jwts.parser().verifyWith(getSecretKey()).build()
+                .parseSignedClaims(token).getPayload().getSubject();
+    }
 
     private Key getSignKey() {
         byte[] keyBytes = Decoders.BASE64.decode(SECRET);
         return Keys.hmacShaKeyFor(keyBytes);
     }
+
     private SecretKey getSecretKey() {
         byte[] keyBytes = Base64.getDecoder().decode(SECRET);
         return Keys.hmacShaKeyFor(keyBytes);
     }
-
 }
