@@ -80,6 +80,14 @@ spring:
           filters:
             - name: AuthenticationFilter
 
+        # Route for AI Recommendations
+        - id: catalog-service-recommendations
+          uri: lb://PRODUCT-SERVICE
+          predicates:
+            - Path=/api/v1/products/recommendations
+          filters:
+            - name: AuthenticationFilter
+
       globalcors:
         cors-configurations:
           '[/**]':

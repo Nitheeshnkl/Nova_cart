@@ -47,7 +47,7 @@ public class AuthConfig {
                         .accessDeniedHandler(accessDeniedHandler)  // Custom AccessDeniedHandler
                 )
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/v1/auth/register", "/api/v1/auth/token", "/api/v1/auth/validate", "/api/v1/auth/refresh", "/swagger-ui/**","/v2/api-docs",
+                        .requestMatchers("/api/v1/auth/register", "/api/v1/auth/token", "/api/v1/auth/validate", "/api/v1/auth/refresh", "/api/v1/auth/logout", "/swagger-ui/**","/v2/api-docs",
                                 "/swagger-resources",
                                 "/swagger-resources/**",
                                 "/configuration/ui",

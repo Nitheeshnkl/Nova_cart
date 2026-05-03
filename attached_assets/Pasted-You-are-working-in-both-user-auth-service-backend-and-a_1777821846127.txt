@@ -1,0 +1,165 @@
+You are working in both user-auth-service (backend) and admin-dashboard (frontend). Do NOT touch catalog-service, purchase-service, or any other service in this step.
+──────────────────────────────────────────────────────────────── TASK 1 — Add /logout endpoint to existing AuthController.java ──────────────────────────────────────────────────────────────── Open the existing AuthController.java. DO NOT change any existing endpoint. Add this new method:
+@PostMapping("/logout") public ResponseEntity<ApiResponse<String>> logout( @CookieValue(name = "token", required = false) String accessToken, @CookieValue(name = "refreshToken", required = false) String refreshToken, HttpServletResponse response) {
+  if (accessToken != null) {
+      refreshTokenService.blacklist(accessToken, Duration.ofMinutes(30));
+  }
+  if (refreshToken != null) {
+      refreshTokenService.blacklist(refreshToken, Duration.ofDays(7));
+      try {
+          String username = jwtService.getUsernameFromRefreshToken(refreshToken);
+          refreshTokenService.revokeAllForUser(username);
+      } catch (Exception ignored) {}
+  }
+
+  Cookie clearAccess = new Cookie("token", "");
+  clearAccess.setHttpOnly(true);
+  clearAccess.setPath("/");
+  clearAccess.setMaxAge(0);
+
+  Cookie clearRefresh = new Cookie("refreshToken", "");
+  clearRefresh.setHttpOnly(true);
+  clearRefresh.setPath("/api/v1/auth/refresh");
+  clearRefresh.setMaxAge(0);
+
+  response.addCookie(clearAccess);
+  response.addCookie(clearRefresh);
+
+  return ResponseEntity.ok(
+      new ApiResponse<>(LocalDateTime.now(), "Logged out successfully", 200)
+  );
+}
+──────────────────────────────────────────────────────────────── TASK 2 — Whitelist /logout in AuthConfig ──────────────────────────────────────────────────────────────── Open the existing AuthConfig.java. Find the permitAll() chain. Add — do not remove any existing entry: .requestMatchers("/api/v1/auth/logout").permitAll()
+──────────────────────────────────────────────────────────────── TASK 3 — Whitelist /logout in gateway RouteValidator ──────────────────────────────────────────────────────────────── Open novacart-gateway/.../filter/RouteValidator.java. Find the openApiEndpoints list. Add — do not remove any existing entry: "/api/v1/auth/logout"
+──────────────────────────────────────────────────────────────── TASK 4 — Update AuthContext logout in the frontend ──────────────────────────────────────────────────────────────── Open admin-dashboard/src/context/AuthContext.jsx. Replace the current logout function inside AuthProvider with:
+const logout = async () => { try { await logoutApi() } catch { /* clear state regardless */ } setUser(null) window.location.href = '/login' }
+Make sure logoutApi is imported at the top of the file: import { getCurrentUser, logout as logoutApi } from '../api/authService'
+──────────────────────────────────────────────────────────────── STOP HERE. Do not proceed to Step 7 until this checklist passes: ──────────────────────────────────────────────────────────────── [ ] user-auth-service and novacart-gateway rebuild without errors [ ] Click Logout in the sidebar → redirects to /login [ ] After logout, both "token" and "refreshToken" cookies are gone (check DevTools > Application > Cookies) [ ] After logout, calling GET /api/v1/orders returns 401 (not 200) [ ] Redis CLI: KEYS blacklist:* shows two entries after logout (one for the access token, one for the refresh token) [ ] Logging back in works normally after logout
+═══════════════════════════════════════════════════════════════ STEP 7 OF 7 — AI PRODUCT RECOMMENDATIONS ═══════════════════════════════════════════════════════════════ Paste this block ONLY after Step 6 checklist passes. ───────────────────────────────────────────────────────────────
+You are working inside /novacart/catalog-service. Do NOT touch user-auth-service, purchase-service, the gateway auth filters, or the frontend routing in this step.
+CRITICAL RULES:
+ProductRepository already exists — do NOT create a new one.
+RedisTemplate<String, Object> bean already exists in catalog-service's RedisConfig.java — do NOT declare a new one. Inject the existing bean.
+ProductRedis class already exists — use it as the return type.
+The existing product endpoints (GET /api/v1/products, etc.) must not be changed.
+If OpenAI fails for any reason, return an empty list. Never throw a 500 error from this endpoint.
+Do NOT use LangChain, vector databases, or any AI framework other than the OpenAI Java SDK.
+──────────────────────────────────────────────────────────────── TASK 1 — Add OpenAI dependency to catalog-service/pom.xml ──────────────────────────────────────────────────────────────── Open catalog-service/pom.xml. Add inside <dependencies>:
+<dependency> <groupId>com.openai</groupId> <artifactId>openai-java</artifactId> <version>2.1.0</version> </dependency>
+──────────────────────────────────────────────────────────────── TASK 2 — Add OPENAI_API_KEY to docker-compose.yml ──────────────────────────────────────────────────────────────── Open docker-compose.yml. Find the catalog-service container definition. Add to its environment block — do not change any other service:
+OPENAI_API_KEY=${OPENAI_API_KEY}
+Add OPENAI_API_KEY=sk-your-key-here to your .env file in the project root. Never hardcode it in source files.
+──────────────────────────────────────────────────────────────── TASK 3 — Create OpenAIConfig.java ──────────────────────────────────────────────────────────────── Create new file at: com/novacart/catalogservice/config/OpenAIConfig.java
+package com.novacart.catalogservice.config;
+import com.openai.client.OpenAIClient; import com.openai.client.okhttp.OpenAIOkHttpClient; import org.springframework.beans.factory.annotation.Value; import org.springframework.context.annotation.Bean; import org.springframework.context.annotation.Configuration;
+@Configuration public class OpenAIConfig {
+  @Value("${OPENAI_API_KEY}")
+  private String apiKey;
+
+  @Bean
+  public OpenAIClient openAIClient() {
+      return OpenAIOkHttpClient.builder()
+          .apiKey(apiKey)
+          .build();
+  }
+}
+──────────────────────────────────────────────────────────────── TASK 4 — Create RecommendationRequestDto.java ──────────────────────────────────────────────────────────────── Create new file at: com/novacart/catalogservice/dto/RecommendationRequestDto.java
+package com.novacart.catalogservice.dto;
+import lombok.Data;
+@Data public class RecommendationRequestDto { private Long productId; private String category; private int limit = 5; }
+──────────────────────────────────────────────────────────────── TASK 5 — Create RecommendationService interface ──────────────────────────────────────────────────────────────── Create new file at: com/novacart/catalogservice/service/RecommendationService.java
+package com.novacart.catalogservice.service;
+import com.novacart.catalogservice.dto.RecommendationRequestDto; import com.novacart.catalogservice.redis.ProductRedis; import java.util.List;
+public interface RecommendationService { List<ProductRedis> getRecommendations(RecommendationRequestDto request); }
+──────────────────────────────────────────────────────────────── TASK 6 — Create RecommendationServiceImpl.java ──────────────────────────────────────────────────────────────── Create new file at: com/novacart/catalogservice/service/impl/RecommendationServiceImpl.java
+package com.novacart.catalogservice.service.impl;
+import com.novacart.catalogservice.dto.RecommendationRequestDto; import com.novacart.catalogservice.redis.ProductRedis; import com.novacart.catalogservice.repository.ProductRepository; import com.novacart.catalogservice.service.RecommendationService; import com.openai.client.OpenAIClient; import com.openai.models.ChatCompletionCreateParams; import com.openai.models.ChatCompletionUserMessageParam; import lombok.RequiredArgsConstructor; import lombok.extern.slf4j.Slf4j; import org.springframework.data.redis.core.RedisTemplate; import org.springframework.stereotype.Service; import java.time.Duration; import java.util.Collections; import java.util.List; import java.util.stream.Collectors;
+@Slf4j @Service @RequiredArgsConstructor public class RecommendationServiceImpl implements RecommendationService {
+  private final OpenAIClient openAIClient;
+  private final ProductRepository productRepository;
+  private final RedisTemplate<String, Object> redisTemplate;
+
+  private static final String CACHE_PREFIX = "Recommendations:";
+  private static final Duration CACHE_TTL = Duration.ofHours(24);
+
+  @Override
+  public List<ProductRedis> getRecommendations(RecommendationRequestDto request) {
+      String cacheKey = CACHE_PREFIX + (request.getProductId() != null
+          ? request.getProductId() : request.getCategory());
+
+      Object cached = redisTemplate.opsForValue().get(cacheKey);
+      if (cached instanceof List<?> list && !list.isEmpty()) {
+          log.info("Recommendations cache hit: {}", cacheKey);
+          return (List<ProductRedis>) list;
+      }
+
+      List<String> productNames = productRepository.findAll().stream()
+          .limit(20)
+          .map(p -> p.getName() + " (category: " + p.getCategoryName() + ")")
+          .collect(Collectors.toList());
+
+      String userQuery = request.getProductId() != null
+          ? "Products similar to product ID " + request.getProductId()
+          : "Top products in category: " + request.getCategory();
+
+      String prompt = String.format(
+          "You are a product recommendation engine. Available products: [%s]. " +
+          "Return a JSON array of product name strings (max %d) for: %s. " +
+          "Return ONLY the JSON array, no explanation.",
+          String.join(", ", productNames), request.getLimit(), userQuery
+      );
+
+      try {
+          var completion = openAIClient.chat().completions().create(
+              ChatCompletionCreateParams.builder()
+                  .model("gpt-4o-mini")
+                  .maxTokens(200)
+                  .addMessage(ChatCompletionUserMessageParam.builder()
+                      .content(prompt).build())
+                  .build()
+          );
+
+          String responseText = completion.choices().get(0)
+              .message().content().orElse("[]");
+
+          List<ProductRedis> results = productRepository.findAll().stream()
+              .filter(p -> responseText.contains(p.getName()))
+              .limit(request.getLimit())
+              .map(p -> ProductRedis.builder()
+                  .id(p.getId())
+                  .name(p.getName())
+                  .price(p.getPrice())
+                  .build())
+              .collect(Collectors.toList());
+
+          redisTemplate.opsForValue().set(cacheKey, results, CACHE_TTL);
+          return results;
+
+      } catch (Exception e) {
+          log.error("OpenAI recommendation failed: {}", e.getMessage());
+          return Collections.emptyList();
+      }
+  }
+}
+──────────────────────────────────────────────────────────────── TASK 7 — Create RecommendationController.java ──────────────────────────────────────────────────────────────── Create new file at: com/novacart/catalogservice/controller/RecommendationController.java
+package com.novacart.catalogservice.controller;
+import com.novacart.catalogservice.dto.RecommendationRequestDto; import com.novacart.catalogservice.redis.ProductRedis; import com.novacart.catalogservice.service.RecommendationService; import com.novacart.commonlib.dto.ApiResponse; import lombok.RequiredArgsConstructor; import org.springframework.http.ResponseEntity; import org.springframework.web.bind.annotation.*; import java.time.LocalDateTime; import java.util.List;
+@RestController @RequestMapping("/api/v1/products") @RequiredArgsConstructor public class RecommendationController {
+  private final RecommendationService recommendationService;
+
+  @PostMapping("/recommendations")
+  public ResponseEntity<ApiResponse<List<ProductRedis>>> recommend(
+          @RequestBody RecommendationRequestDto request) {
+      List<ProductRedis> results = recommendationService.getRecommendations(request);
+      return ResponseEntity.ok(
+          new ApiResponse<>(LocalDateTime.now(), results, 200)
+      );
+  }
+}
+──────────────────────────────────────────────────────────────── TASK 8 — Add gateway route for recommendations ──────────────────────────────────────────────────────────────── Open novacart-gateway/src/main/resources/application.yml. Find the routes: list. Find the LAST route entry that belongs to catalog-service (PRODUCT-SERVICE). Append this new route AFTER it — do not change any existing route:
+id: catalog-service-recommendations uri: lb://PRODUCT-SERVICE predicates:
+Path=/api/v1/products/recommendations filters:
+AuthenticationFilter
+──────────────────────────────────────────────────────────────── TASK 9 — Add recommendations call to frontend productService ──────────────────────────────────────────────────────────────── Open admin-dashboard/src/api/productService.js. Add this function at the end — do not change anything existing:
+export const getRecommendations = (productId, category, limit = 5) => api.post('/v1/products/recommendations', { productId, category, limit })
+──────────────────────────────────────────────────────────────── FINAL CHECKLIST — All 7 steps complete when this passes: ──────────────────────────────────────────────────────────────── [ ] catalog-service builds: mvn clean package -pl catalog-service [ ] POST /api/v1/products/recommendations body: { "category": "Electronics", "limit": 3 } returns: { "data": [...], "statusCode": 200 } [ ] Same request a second time returns from Redis cache (catalog-service log shows: "Recommendations cache hit") [ ] With OPENAI_API_KEY removed from .env: returns { "data": [], "statusCode": 200 } — no 500 error [ ] All existing product endpoints still work (GET /api/v1/products etc.) [ ] Full end-to-end: login → dashboard loads → logout → 401 on protected route

@@ -14,3 +14,6 @@ export const updateProduct = (id, data) =>
   api.put(`/v1/products/update/${id}`, data)
 
 export const deleteProduct = (id) => api.delete(`/v1/products/${id}`)
+
+export const getRecommendations = (productId, category, limit = 5) =>
+  api.post('/v1/products/recommendations', { productId, category, limit })

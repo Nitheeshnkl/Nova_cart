@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, useEffect } from 'react'
-import { getCurrentUser } from '../api/authService'
+import { getCurrentUser, logout as logoutApi } from '../api/authService'
 
 const AuthContext = createContext(null)
 
@@ -15,7 +15,12 @@ export function AuthProvider({ children }) {
   }, [])
 
   const login = (userData) => setUser(userData)
-  const logout = () => setUser(null)
+
+  const logout = async () => {
+    try { await logoutApi() } catch { /* clear state regardless */ }
+    setUser(null)
+    window.location.href = '/login'
+  }
 
   return (
     <AuthContext.Provider value={{

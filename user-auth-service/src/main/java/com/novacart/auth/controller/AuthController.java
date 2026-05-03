@@ -23,6 +23,7 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.Duration;
+import java.time.LocalDateTime;
 
 @RestController
 @RequestMapping("api/v1/auth")
@@ -92,6 +93,39 @@ public class AuthController {
             ApiResponse<String> apiResponse = new ApiResponse<>(e.getMessage(), HttpStatus.INTERNAL_SERVER_ERROR.value());
             return new ResponseEntity<>(apiResponse, HttpStatus.INTERNAL_SERVER_ERROR);
         }
+    }
+
+    @PostMapping("/logout")
+    public ResponseEntity<ApiResponse<String>> logout(
+            @CookieValue(name = "token", required = false) String accessToken,
+            @CookieValue(name = "refreshToken", required = false) String refreshToken,
+            HttpServletResponse response) {
+
+        if (accessToken != null) {
+            refreshTokenService.blacklist(accessToken, Duration.ofMinutes(30));
+        }
+        if (refreshToken != null) {
+            refreshTokenService.blacklist(refreshToken, Duration.ofDays(7));
+            try {
+                String username = jwtService.getUsernameFromRefreshToken(refreshToken);
+                refreshTokenService.revokeAllForUser(username);
+            } catch (Exception ignored) {}
+        }
+
+        Cookie clearAccess = new Cookie("token", "");
+        clearAccess.setHttpOnly(true);
+        clearAccess.setPath("/");
+        clearAccess.setMaxAge(0);
+
+        Cookie clearRefresh = new Cookie("refreshToken", "");
+        clearRefresh.setHttpOnly(true);
+        clearRefresh.setPath("/api/v1/auth/refresh");
+        clearRefresh.setMaxAge(0);
+
+        response.addCookie(clearAccess);
+        response.addCookie(clearRefresh);
+
+        return ResponseEntity.ok(new ApiResponse<>(LocalDateTime.now(), "Logged out successfully", 200));
     }
 
     @PostMapping("/refresh")
