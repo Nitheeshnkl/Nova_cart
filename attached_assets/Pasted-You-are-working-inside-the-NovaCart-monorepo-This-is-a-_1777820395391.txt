@@ -1,0 +1,29 @@
+You are working inside the NovaCart monorepo. This is a Spring Boot microservices project. Do NOT touch any existing backend files in this step. Your only job right now is to scaffold a React frontend.
+CONTEXT YOU MUST KNOW:
+The API Gateway runs on port 9191.
+All API responses follow this shape: { "timestamp":"...", "data":{...}, "statusCode":200 }
+Frontend will always access response.data.data to get the payload.
+The existing gateway CORS config allows localhost:3000. You must add localhost:5173 to it. That is the ONLY backend file you touch in this step.
+──────────────────────────────────────────────────────────────── TASK 1 — Create the Vite React project ──────────────────────────────────────────────────────────────── Run these commands exactly:
+cd /novacart npm create vite@latest admin-dashboard -- --template react cd admin-dashboard npm install axios react-router-dom chart.js react-chartjs-2 npm install -D tailwindcss postcss autoprefixer npx tailwindcss init -p
+──────────────────────────────────────────────────────────────── TASK 2 — Configure Tailwind ──────────────────────────────────────────────────────────────── Replace the content of tailwind.config.js with:
+export default { content: ["./index.html", "./src/**/*.{js,jsx}"], theme: { extend: {} }, plugins: [], }
+Replace the content of src/index.css with:
+@tailwind base; @tailwind components; @tailwind utilities;
+──────────────────────────────────────────────────────────────── TASK 3 — Create vite.config.js with proxy ──────────────────────────────────────────────────────────────── Replace the content of admin-dashboard/vite.config.js with:
+import { defineConfig } from 'vite' import react from '@vitejs/plugin-react'
+export default defineConfig({ plugins: [react()], server: { port: 5173, proxy: { '/api': { target: 'http://localhost:9191', changeOrigin: true, secure: false, } } } })
+──────────────────────────────────────────────────────────────── TASK 4 — Register Chart.js in src/main.jsx ──────────────────────────────────────────────────────────────── Replace the content of src/main.jsx with:
+import React from 'react' import ReactDOM from 'react-dom/client' import App from './App.jsx' import './index.css' import { Chart as ChartJS, CategoryScale, LinearScale, BarElement, LineElement, PointElement, ArcElement, Tooltip, Legend } from 'chart.js'
+ChartJS.register( CategoryScale, LinearScale, BarElement, LineElement, PointElement, ArcElement, Tooltip, Legend )
+ReactDOM.createRoot(document.getElementById('root')).render( <React.StrictMode><App /></React.StrictMode> )
+──────────────────────────────────────────────────────────────── TASK 5 — Create the full folder structure with empty placeholder files ──────────────────────────────────────────────────────────────── Create these empty files (just export default functions that return null for now — they will be filled in later steps):
+src/api/axiosInstance.js src/api/authService.js src/api/productService.js src/api/orderService.js src/api/analyticsService.js src/context/AuthContext.jsx src/hooks/useAuth.js src/routes/ProtectedRoute.jsx src/pages/LoginPage.jsx src/pages/DashboardPage.jsx src/pages/ProductsPage.jsx src/pages/OrdersPage.jsx src/pages/AnalyticsPage.jsx src/components/layout/Sidebar.jsx src/components/layout/Navbar.jsx src/components/layout/Layout.jsx src/components/charts/RevenueChart.jsx src/components/charts/OrderStatusChart.jsx src/components/charts/TopProductsChart.jsx src/components/tables/OrderTable.jsx src/components/tables/ProductTable.jsx src/components/cards/StatCard.jsx src/components/ui/Button.jsx src/components/ui/Badge.jsx src/components/ui/Spinner.jsx
+──────────────────────────────────────────────────────────────── TASK 6 — Create a minimal App.jsx (routing skeleton only) ──────────────────────────────────────────────────────────────── Replace src/App.jsx with:
+import { BrowserRouter, Routes, Route } from 'react-router-dom' import LoginPage from './pages/LoginPage' import DashboardPage from './pages/DashboardPage'
+export default function App() { return ( <BrowserRouter> <Routes> <Route path="/login" element={<LoginPage />} /> <Route path="/" element={<DashboardPage />} /> </Routes> </BrowserRouter> ) }
+──────────────────────────────────────────────────────────────── TASK 7 — Add Vite port to gateway CORS (ONLY backend file this step) ──────────────────────────────────────────────────────────────── Open this file: novacart-gateway/src/main/resources/application.yml
+Find the CORS allowed-origins list (it currently contains localhost:3000). Add this line to that list — do not remove the existing entry:
+http://localhost:5173
+Do not change anything else in this file.
+──────────────────────────────────────────────────────────────── STOP HERE. Do not proceed to Step 2 until this checklist passes: ──────────────────────────────────────────────────────────────── [ ] cd admin-dashboard && npm run dev starts without errors [ ] Browser opens http://localhost:5173 without a blank crash screen [ ] No TypeScript errors (this is a plain JS project — if TS errors appear, something went wrong with the template) [ ] novacart-gateway application.yml now contains both localhost:3000 and localhost:5173 in the CORS config [ ] No existing backend files were modified except gateway application.yml

@@ -1,0 +1,1554 @@
+# NovaCart — Replit AI Step-by-Step Prompts
+#
+# HOW TO USE THIS FILE
+# ─────────────────────────────────────────────────────────────────
+# 1. Import your NovaCart repo into Replit from GitHub first.
+# 2. Paste ONLY ONE step prompt at a time into Replit AI.
+# 3. Wait for Replit AI to finish and test it.
+# 4. Only paste the next step after the current one passes its checklist.
+# 5. Never skip a step. Never paste two steps together.
+# ─────────────────────────────────────────────────────────────────
+#
+# Steps:
+#   STEP 1 → React Frontend Skeleton
+#   STEP 2 → Frontend Authentication
+#   STEP 3 → Dashboard & Analytics Pages
+#   STEP 4 → JWT Refresh Token (backend)
+#   STEP 5 → Redis Blacklist (backend)
+#   STEP 6 → Logout Invalidation (backend + frontend)
+#   STEP 7 → AI Product Recommendations
+# ─────────────────────────────────────────────────────────────────
+
+
+
+
+═══════════════════════════════════════════════════════════════
+STEP 1 OF 7 — REACT FRONTEND SKELETON
+═══════════════════════════════════════════════════════════════
+Paste this entire block into Replit AI. Do nothing else until
+the checklist at the bottom passes.
+───────────────────────────────────────────────────────────────
+
+You are working inside the NovaCart monorepo. This is a Spring Boot
+microservices project. Do NOT touch any existing backend files in
+this step. Your only job right now is to scaffold a React frontend.
+
+CONTEXT YOU MUST KNOW:
+- The API Gateway runs on port 9191.
+- All API responses follow this shape: { "timestamp":"...", "data":{...}, "statusCode":200 }
+- Frontend will always access response.data.data to get the payload.
+- The existing gateway CORS config allows localhost:3000.
+  You must add localhost:5173 to it. That is the ONLY backend file
+  you touch in this step.
+
+────────────────────────────────────────────────────────────────
+TASK 1 — Create the Vite React project
+────────────────────────────────────────────────────────────────
+Run these commands exactly:
+
+  cd /novacart
+  npm create vite@latest admin-dashboard -- --template react
+  cd admin-dashboard
+  npm install axios react-router-dom chart.js react-chartjs-2
+  npm install -D tailwindcss postcss autoprefixer
+  npx tailwindcss init -p
+
+────────────────────────────────────────────────────────────────
+TASK 2 — Configure Tailwind
+────────────────────────────────────────────────────────────────
+Replace the content of tailwind.config.js with:
+
+  export default {
+    content: ["./index.html", "./src/**/*.{js,jsx}"],
+    theme: { extend: {} },
+    plugins: [],
+  }
+
+Replace the content of src/index.css with:
+
+  @tailwind base;
+  @tailwind components;
+  @tailwind utilities;
+
+────────────────────────────────────────────────────────────────
+TASK 3 — Create vite.config.js with proxy
+────────────────────────────────────────────────────────────────
+Replace the content of admin-dashboard/vite.config.js with:
+
+  import { defineConfig } from 'vite'
+  import react from '@vitejs/plugin-react'
+
+  export default defineConfig({
+    plugins: [react()],
+    server: {
+      port: 5173,
+      proxy: {
+        '/api': {
+          target: 'http://localhost:9191',
+          changeOrigin: true,
+          secure: false,
+        }
+      }
+    }
+  })
+
+────────────────────────────────────────────────────────────────
+TASK 4 — Register Chart.js in src/main.jsx
+────────────────────────────────────────────────────────────────
+Replace the content of src/main.jsx with:
+
+  import React from 'react'
+  import ReactDOM from 'react-dom/client'
+  import App from './App.jsx'
+  import './index.css'
+  import {
+    Chart as ChartJS, CategoryScale, LinearScale, BarElement,
+    LineElement, PointElement, ArcElement, Tooltip, Legend
+  } from 'chart.js'
+
+  ChartJS.register(
+    CategoryScale, LinearScale, BarElement, LineElement,
+    PointElement, ArcElement, Tooltip, Legend
+  )
+
+  ReactDOM.createRoot(document.getElementById('root')).render(
+    <React.StrictMode><App /></React.StrictMode>
+  )
+
+────────────────────────────────────────────────────────────────
+TASK 5 — Create the full folder structure with empty placeholder files
+────────────────────────────────────────────────────────────────
+Create these empty files (just export default functions that return null
+for now — they will be filled in later steps):
+
+  src/api/axiosInstance.js
+  src/api/authService.js
+  src/api/productService.js
+  src/api/orderService.js
+  src/api/analyticsService.js
+  src/context/AuthContext.jsx
+  src/hooks/useAuth.js
+  src/routes/ProtectedRoute.jsx
+  src/pages/LoginPage.jsx
+  src/pages/DashboardPage.jsx
+  src/pages/ProductsPage.jsx
+  src/pages/OrdersPage.jsx
+  src/pages/AnalyticsPage.jsx
+  src/components/layout/Sidebar.jsx
+  src/components/layout/Navbar.jsx
+  src/components/layout/Layout.jsx
+  src/components/charts/RevenueChart.jsx
+  src/components/charts/OrderStatusChart.jsx
+  src/components/charts/TopProductsChart.jsx
+  src/components/tables/OrderTable.jsx
+  src/components/tables/ProductTable.jsx
+  src/components/cards/StatCard.jsx
+  src/components/ui/Button.jsx
+  src/components/ui/Badge.jsx
+  src/components/ui/Spinner.jsx
+
+────────────────────────────────────────────────────────────────
+TASK 6 — Create a minimal App.jsx (routing skeleton only)
+────────────────────────────────────────────────────────────────
+Replace src/App.jsx with:
+
+  import { BrowserRouter, Routes, Route } from 'react-router-dom'
+  import LoginPage from './pages/LoginPage'
+  import DashboardPage from './pages/DashboardPage'
+
+  export default function App() {
+    return (
+      <BrowserRouter>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/" element={<DashboardPage />} />
+        </Routes>
+      </BrowserRouter>
+    )
+  }
+
+────────────────────────────────────────────────────────────────
+TASK 7 — Add Vite port to gateway CORS (ONLY backend file this step)
+────────────────────────────────────────────────────────────────
+Open this file:
+  novacart-gateway/src/main/resources/application.yml
+
+Find the CORS allowed-origins list (it currently contains localhost:3000).
+Add this line to that list — do not remove the existing entry:
+  - http://localhost:5173
+
+Do not change anything else in this file.
+
+────────────────────────────────────────────────────────────────
+STOP HERE. Do not proceed to Step 2 until this checklist passes:
+────────────────────────────────────────────────────────────────
+[ ] cd admin-dashboard && npm run dev starts without errors
+[ ] Browser opens http://localhost:5173 without a blank crash screen
+[ ] No TypeScript errors (this is a plain JS project — if TS errors
+    appear, something went wrong with the template)
+[ ] novacart-gateway application.yml now contains both localhost:3000
+    and localhost:5173 in the CORS config
+[ ] No existing backend files were modified except gateway application.yml
+
+
+
+
+═══════════════════════════════════════════════════════════════
+STEP 2 OF 7 — FRONTEND AUTHENTICATION
+═══════════════════════════════════════════════════════════════
+Paste this block ONLY after Step 1 checklist passes.
+───────────────────────────────────────────────────────────────
+
+You are working inside /novacart/admin-dashboard. Do NOT touch
+any backend files in this step.
+
+CRITICAL FACTS:
+- The backend uses HttpOnly cookie authentication. The cookie is
+  named "token". JavaScript cannot read it — this is intentional.
+- Every Axios request MUST include withCredentials: true or the
+  browser will not send the cookie and every request will get 401.
+- Login endpoint: POST /api/v1/auth/token  body: { username, password }
+- Current user endpoint: GET /api/v1/auth/me  (requires cookie)
+- After login the server sets the HttpOnly cookie automatically.
+  The frontend does NOT store any token in localStorage or state.
+- All API responses follow: { "timestamp":"...", "data":{...}, "statusCode":200 }
+  Always access response.data.data for the payload.
+- DO NOT use Redux. Use React Context API only.
+- DO NOT use TypeScript.
+
+────────────────────────────────────────────────────────────────
+TASK 1 — src/api/axiosInstance.js
+────────────────────────────────────────────────────────────────
+
+  import axios from 'axios'
+
+  const api = axios.create({
+    baseURL: '/api',
+    withCredentials: true,
+    headers: { 'Content-Type': 'application/json' }
+  })
+
+  api.interceptors.response.use(
+    res => res,
+    err => {
+      if (err.response?.status === 401) {
+        window.location.href = '/login'
+      }
+      return Promise.reject(err)
+    }
+  )
+
+  export default api
+
+────────────────────────────────────────────────────────────────
+TASK 2 — src/api/authService.js
+────────────────────────────────────────────────────────────────
+
+  import api from './axiosInstance'
+
+  export const login = (username, password) =>
+    api.post('/v1/auth/token', { username, password })
+
+  export const logout = () =>
+    api.post('/v1/auth/logout')
+
+  export const getCurrentUser = () =>
+    api.get('/v1/auth/me')
+
+────────────────────────────────────────────────────────────────
+TASK 3 — src/context/AuthContext.jsx
+────────────────────────────────────────────────────────────────
+
+  import { createContext, useContext, useState, useEffect } from 'react'
+  import { getCurrentUser } from '../api/authService'
+
+  const AuthContext = createContext(null)
+
+  export function AuthProvider({ children }) {
+    const [user, setUser] = useState(null)
+    const [loading, setLoading] = useState(true)
+
+    useEffect(() => {
+      getCurrentUser()
+        .then(res => setUser(res.data.data))
+        .catch(() => setUser(null))
+        .finally(() => setLoading(false))
+    }, [])
+
+    const login = (userData) => setUser(userData)
+    const logout = () => setUser(null)
+
+    return (
+      <AuthContext.Provider value={{
+        user, loading, login, logout,
+        isAuthenticated: !!user
+      }}>
+        {children}
+      </AuthContext.Provider>
+    )
+  }
+
+  export const useAuth = () => useContext(AuthContext)
+
+────────────────────────────────────────────────────────────────
+TASK 4 — src/hooks/useAuth.js
+────────────────────────────────────────────────────────────────
+
+  export { useAuth } from '../context/AuthContext'
+
+────────────────────────────────────────────────────────────────
+TASK 5 — src/routes/ProtectedRoute.jsx
+────────────────────────────────────────────────────────────────
+
+  import { Navigate } from 'react-router-dom'
+  import { useAuth } from '../context/AuthContext'
+
+  export default function ProtectedRoute({ children }) {
+    const { isAuthenticated, loading } = useAuth()
+    if (loading) return <div className="text-white p-8">Loading...</div>
+    if (!isAuthenticated) return <Navigate to="/login" replace />
+    return children
+  }
+
+────────────────────────────────────────────────────────────────
+TASK 6 — src/pages/LoginPage.jsx
+────────────────────────────────────────────────────────────────
+
+  import { useState } from 'react'
+  import { useNavigate } from 'react-router-dom'
+  import { login as loginApi, getCurrentUser } from '../api/authService'
+  import { useAuth } from '../context/AuthContext'
+
+  export default function LoginPage() {
+    const [form, setForm] = useState({ username: '', password: '' })
+    const [error, setError] = useState('')
+    const [loading, setLoading] = useState(false)
+    const { login } = useAuth()
+    const navigate = useNavigate()
+
+    const handleSubmit = async (e) => {
+      e.preventDefault()
+      setLoading(true)
+      setError('')
+      try {
+        await loginApi(form.username, form.password)
+        const { data } = await getCurrentUser()
+        login(data.data)
+        navigate('/')
+      } catch {
+        setError('Invalid credentials. Please try again.')
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    return (
+      <div className="min-h-screen bg-gray-950 flex items-center justify-center">
+        <div className="w-full max-w-md bg-gray-900 rounded-2xl shadow-xl p-8">
+          <h1 className="text-2xl font-bold text-white mb-1">NovaCart Admin</h1>
+          <p className="text-gray-400 text-sm mb-8">Sign in to your dashboard</p>
+          {error && (
+            <div className="mb-4 p-3 rounded-lg bg-red-900/40 text-red-400 text-sm">
+              {error}
+            </div>
+          )}
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label className="block text-sm text-gray-400 mb-1">Username</label>
+              <input
+                type="text"
+                value={form.username}
+                onChange={e => setForm({ ...form, username: e.target.value })}
+                className="w-full bg-gray-800 text-white rounded-lg px-4 py-2.5 border border-gray-700 focus:outline-none focus:border-indigo-500"
+                required
+              />
+            </div>
+            <div>
+              <label className="block text-sm text-gray-400 mb-1">Password</label>
+              <input
+                type="password"
+                value={form.password}
+                onChange={e => setForm({ ...form, password: e.target.value })}
+                className="w-full bg-gray-800 text-white rounded-lg px-4 py-2.5 border border-gray-700 focus:outline-none focus:border-indigo-500"
+                required
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 rounded-lg transition disabled:opacity-50"
+            >
+              {loading ? 'Signing in...' : 'Sign In'}
+            </button>
+          </form>
+        </div>
+      </div>
+    )
+  }
+
+────────────────────────────────────────────────────────────────
+TASK 7 — Update src/App.jsx with AuthProvider + ProtectedRoute
+────────────────────────────────────────────────────────────────
+
+  import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+  import { AuthProvider } from './context/AuthContext'
+  import ProtectedRoute from './routes/ProtectedRoute'
+  import LoginPage from './pages/LoginPage'
+  import DashboardPage from './pages/DashboardPage'
+
+  export default function App() {
+    return (
+      <AuthProvider>
+        <BrowserRouter>
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/" element={
+              <ProtectedRoute><DashboardPage /></ProtectedRoute>
+            } />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </BrowserRouter>
+      </AuthProvider>
+    )
+  }
+
+────────────────────────────────────────────────────────────────
+STOP HERE. Do not proceed to Step 3 until this checklist passes:
+────────────────────────────────────────────────────────────────
+[ ] http://localhost:5173 redirects to /login automatically
+[ ] Login form submits to POST /api/v1/auth/token (check Network tab)
+[ ] After successful login, browser redirects to /
+[ ] Wrong credentials shows the error message — no crash
+[ ] DevTools > Application > Cookies: "token" cookie appears after
+    login and is marked HttpOnly (you cannot see its value in JS)
+[ ] No localStorage or sessionStorage entries for tokens
+
+
+
+
+═══════════════════════════════════════════════════════════════
+STEP 3 OF 7 — DASHBOARD & ANALYTICS PAGES
+═══════════════════════════════════════════════════════════════
+Paste this block ONLY after Step 2 checklist passes.
+───────────────────────────────────────────────────────────────
+
+You are working inside /novacart/admin-dashboard. Do NOT touch
+any backend files in this step.
+
+CONTEXT:
+- GET /api/v1/orders returns { data: [ ...orders ] }
+  Each order has: id, status, totalAmount, createdAt
+- GET /api/v1/products?page=0&size=10 returns
+  { data: { content: [...products], totalElements, totalPages } }
+  Each product has: id, name, price, categoryName
+- If an API call fails (e.g. 403 for non-admin), catch the error
+  silently and show fallback value — never crash the page.
+- Do NOT add new backend endpoints. Aggregate data client-side.
+
+────────────────────────────────────────────────────────────────
+TASK 1 — src/api/productService.js
+────────────────────────────────────────────────────────────────
+
+  import api from './axiosInstance'
+
+  export const getProducts = (page = 0, size = 10) =>
+    api.get(`/v1/products?page=${page}&size=${size}`)
+
+  export const getProduct = (id) =>
+    api.get(`/v1/products/${id}`)
+
+  export const searchProducts = (query) =>
+    api.get(`/v1/products/search?q=${query}`)
+
+  export const createProduct = (data) =>
+    api.post('/v1/products', data)
+
+  export const updateProduct = (id, data) =>
+    api.put(`/v1/products/update/${id}`, data)
+
+  export const deleteProduct = (id) =>
+    api.delete(`/v1/products/${id}`)
+
+────────────────────────────────────────────────────────────────
+TASK 2 — src/api/orderService.js
+────────────────────────────────────────────────────────────────
+
+  import api from './axiosInstance'
+
+  export const getOrders = () =>
+    api.get('/v1/orders')
+
+  export const getOrder = (id) =>
+    api.get(`/v1/order/${id}`)
+
+  export const updateOrderStatus = (id, status) =>
+    api.patch(`/v1/order/update/status/${id}`, { status })
+
+────────────────────────────────────────────────────────────────
+TASK 3 — src/api/analyticsService.js (client-side aggregation only)
+────────────────────────────────────────────────────────────────
+
+  export function computeRevenue(orders = []) {
+    return orders.reduce((sum, o) => sum + (o.totalAmount || 0), 0)
+  }
+
+  export function groupByStatus(orders = []) {
+    return orders.reduce((acc, o) => {
+      acc[o.status] = (acc[o.status] || 0) + 1
+      return acc
+    }, {})
+  }
+
+  export function groupByDay(orders = []) {
+    return orders.reduce((acc, o) => {
+      const day = o.createdAt?.substring(0, 10) || 'Unknown'
+      acc[day] = (acc[day] || 0) + 1
+      return acc
+    }, {})
+  }
+
+────────────────────────────────────────────────────────────────
+TASK 4 — src/components/cards/StatCard.jsx
+────────────────────────────────────────────────────────────────
+
+  export default function StatCard({ title, value }) {
+    return (
+      <div className="bg-gray-900 rounded-xl p-5 border border-gray-800">
+        <p className="text-gray-400 text-sm">{title}</p>
+        <p className="text-3xl font-bold text-white mt-1">
+          {value ?? '—'}
+        </p>
+      </div>
+    )
+  }
+
+────────────────────────────────────────────────────────────────
+TASK 5 — src/components/ui/Spinner.jsx
+────────────────────────────────────────────────────────────────
+
+  export default function Spinner() {
+    return (
+      <div className="flex items-center justify-center h-40">
+        <div className="w-8 h-8 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+      </div>
+    )
+  }
+
+────────────────────────────────────────────────────────────────
+TASK 6 — src/components/charts/OrderStatusChart.jsx
+────────────────────────────────────────────────────────────────
+
+  import { Doughnut } from 'react-chartjs-2'
+
+  export default function OrderStatusChart({ data = {} }) {
+    const labels = Object.keys(data)
+    const values = Object.values(data)
+    if (labels.length === 0) return (
+      <p className="text-gray-500 text-sm">No order data yet</p>
+    )
+    return (
+      <Doughnut
+        data={{
+          labels,
+          datasets: [{
+            data: values,
+            backgroundColor: ['#6366f1','#22d3ee','#f59e0b','#ef4444','#10b981'],
+          }]
+        }}
+        options={{ plugins: { legend: { labels: { color: '#e5e7eb' } } } }}
+      />
+    )
+  }
+
+────────────────────────────────────────────────────────────────
+TASK 7 — src/components/charts/RevenueChart.jsx
+────────────────────────────────────────────────────────────────
+
+  import { Line } from 'react-chartjs-2'
+
+  export default function RevenueChart({ data = {} }) {
+    const labels = Object.keys(data).sort()
+    const values = labels.map(k => data[k])
+    return (
+      <Line
+        data={{
+          labels,
+          datasets: [{
+            label: 'Orders per Day',
+            data: values,
+            borderColor: '#6366f1',
+            backgroundColor: 'rgba(99,102,241,0.1)',
+            tension: 0.3,
+            fill: true,
+          }]
+        }}
+        options={{
+          scales: {
+            x: { ticks: { color: '#9ca3af' }, grid: { color: '#1f2937' } },
+            y: { ticks: { color: '#9ca3af' }, grid: { color: '#1f2937' } }
+          },
+          plugins: { legend: { labels: { color: '#e5e7eb' } } }
+        }}
+      />
+    )
+  }
+
+────────────────────────────────────────────────────────────────
+TASK 8 — src/components/layout/Layout.jsx
+────────────────────────────────────────────────────────────────
+
+  import { Outlet, Link } from 'react-router-dom'
+  import { useAuth } from '../../context/AuthContext'
+
+  export default function Layout() {
+    const { user, logout } = useAuth()
+    return (
+      <div className="min-h-screen bg-gray-950 flex">
+        <aside className="w-56 bg-gray-900 border-r border-gray-800 flex flex-col p-4">
+          <h1 className="text-white font-bold text-lg mb-8">NovaCart</h1>
+          <nav className="flex-1 space-y-1">
+            <Link to="/" className="block px-3 py-2 rounded-lg text-gray-300 hover:bg-gray-800 hover:text-white text-sm">Dashboard</Link>
+            <Link to="/products" className="block px-3 py-2 rounded-lg text-gray-300 hover:bg-gray-800 hover:text-white text-sm">Products</Link>
+            <Link to="/orders" className="block px-3 py-2 rounded-lg text-gray-300 hover:bg-gray-800 hover:text-white text-sm">Orders</Link>
+            <Link to="/analytics" className="block px-3 py-2 rounded-lg text-gray-300 hover:bg-gray-800 hover:text-white text-sm">Analytics</Link>
+          </nav>
+          <div className="mt-auto pt-4 border-t border-gray-800">
+            <p className="text-gray-500 text-xs mb-2">{user?.email}</p>
+            <button onClick={logout} className="w-full text-left px-3 py-2 rounded-lg text-gray-400 hover:bg-gray-800 hover:text-white text-sm">
+              Logout
+            </button>
+          </div>
+        </aside>
+        <main className="flex-1 overflow-auto">
+          <Outlet />
+        </main>
+      </div>
+    )
+  }
+
+────────────────────────────────────────────────────────────────
+TASK 9 — src/pages/DashboardPage.jsx
+────────────────────────────────────────────────────────────────
+
+  import { useEffect, useState } from 'react'
+  import { getOrders } from '../api/orderService'
+  import { getProducts } from '../api/productService'
+  import { computeRevenue, groupByStatus, groupByDay } from '../api/analyticsService'
+  import StatCard from '../components/cards/StatCard'
+  import OrderStatusChart from '../components/charts/OrderStatusChart'
+  import RevenueChart from '../components/charts/RevenueChart'
+  import Spinner from '../components/ui/Spinner'
+
+  export default function DashboardPage() {
+    const [orders, setOrders] = useState([])
+    const [products, setProducts] = useState([])
+    const [loading, setLoading] = useState(true)
+
+    useEffect(() => {
+      Promise.allSettled([
+        getOrders().then(r => setOrders(r.data.data || [])),
+        getProducts().then(r => setProducts(r.data.data?.content || []))
+      ]).finally(() => setLoading(false))
+    }, [])
+
+    if (loading) return <Spinner />
+
+    return (
+      <div className="p-6 space-y-6">
+        <h2 className="text-xl font-bold text-white">Overview</h2>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <StatCard title="Total Revenue" value={`$${computeRevenue(orders).toLocaleString()}`} />
+          <StatCard title="Total Orders" value={orders.length} />
+          <StatCard title="Total Products" value={products.length} />
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="bg-gray-900 rounded-xl p-5 border border-gray-800">
+            <h3 className="text-white font-semibold mb-4">Orders by Status</h3>
+            <OrderStatusChart data={groupByStatus(orders)} />
+          </div>
+          <div className="bg-gray-900 rounded-xl p-5 border border-gray-800">
+            <h3 className="text-white font-semibold mb-4">Daily Order Volume</h3>
+            <RevenueChart data={groupByDay(orders)} />
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+────────────────────────────────────────────────────────────────
+TASK 10 — src/pages/ProductsPage.jsx
+────────────────────────────────────────────────────────────────
+Implement a page that:
+- Calls getProducts() on mount
+- Shows a Spinner while loading
+- Renders a table with columns: Name, Price, Category
+- Handles errors silently (empty table, no crash)
+- Uses Tailwind dark theme consistent with DashboardPage
+
+────────────────────────────────────────────────────────────────
+TASK 11 — src/pages/OrdersPage.jsx
+────────────────────────────────────────────────────────────────
+Implement a page that:
+- Calls getOrders() on mount
+- Shows a Spinner while loading
+- Renders a table with columns: Order ID, Status, Amount, Date
+- Handles errors silently (empty table, no crash)
+- Uses Tailwind dark theme consistent with DashboardPage
+
+────────────────────────────────────────────────────────────────
+TASK 12 — Update App.jsx with full routing + Layout
+────────────────────────────────────────────────────────────────
+
+  import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+  import { AuthProvider } from './context/AuthContext'
+  import ProtectedRoute from './routes/ProtectedRoute'
+  import Layout from './components/layout/Layout'
+  import LoginPage from './pages/LoginPage'
+  import DashboardPage from './pages/DashboardPage'
+  import ProductsPage from './pages/ProductsPage'
+  import OrdersPage from './pages/OrdersPage'
+
+  export default function App() {
+    return (
+      <AuthProvider>
+        <BrowserRouter>
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/" element={
+              <ProtectedRoute><Layout /></ProtectedRoute>
+            }>
+              <Route index element={<DashboardPage />} />
+              <Route path="products" element={<ProductsPage />} />
+              <Route path="orders" element={<OrdersPage />} />
+            </Route>
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </BrowserRouter>
+      </AuthProvider>
+    )
+  }
+
+────────────────────────────────────────────────────────────────
+STOP HERE. Do not proceed to Step 4 until this checklist passes:
+────────────────────────────────────────────────────────────────
+[ ] Sidebar shows: Dashboard, Products, Orders, Logout
+[ ] Dashboard stat cards show real numbers (or 0 — not undefined)
+[ ] Charts render without any console errors
+[ ] /products shows a table of real products from the API
+[ ] /orders shows a table of real orders (or empty table if 403 — no crash)
+[ ] Logout button is visible in sidebar
+[ ] No backend files were touched in this step
+
+
+
+
+═══════════════════════════════════════════════════════════════
+STEP 4 OF 7 — JWT REFRESH TOKEN SYSTEM
+═══════════════════════════════════════════════════════════════
+Paste this block ONLY after Step 3 checklist passes.
+Do NOT touch the frontend in this step.
+───────────────────────────────────────────────────────────────
+
+You are working inside /novacart/user-auth-service.
+This service handles JWT authentication.
+
+CRITICAL RULES FOR THIS STEP:
+- DO NOT rewrite any existing class.
+- DO NOT remove or rename any existing method.
+- DO NOT change the existing login flow or the "token" cookie.
+- ONLY add new methods, new files, and new endpoints.
+- The existing JwtServiceImpl uses JJWT 0.12.6.
+  The existing generateToken() and getSigningKey() methods are
+  already implemented. Reuse getSigningKey() — do not re-implement it.
+- ddl-auto=update is already set. New entity tables are created
+  automatically. No SQL migration scripts needed.
+- DO NOT specify a version for spring-boot-starter-data-redis.
+  The Spring Boot 3.3.3 BOM manages the correct Lettuce version.
+  Adding an explicit version will cause a conflict.
+
+────────────────────────────────────────────────────────────────
+TASK 1 — Add Redis dependency to user-auth-service/pom.xml
+────────────────────────────────────────────────────────────────
+Open user-auth-service/pom.xml.
+Inside the <dependencies> block, add this — NO version tag:
+
+  <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-data-redis</artifactId>
+  </dependency>
+
+────────────────────────────────────────────────────────────────
+TASK 2 — Add Redis config to application.yml
+────────────────────────────────────────────────────────────────
+Open user-auth-service/src/main/resources/application.yml.
+Add these lines inside the existing spring: block (do not
+duplicate the spring: key — just add redis: inside it):
+
+  redis:
+    host: ${SPRING_REDIS_HOST:redis}
+    port: ${SPRING_REDIS_PORT:6379}
+
+────────────────────────────────────────────────────────────────
+TASK 3 — Create RefreshToken entity
+────────────────────────────────────────────────────────────────
+Create new file at:
+  com/novacart/userauthservice/entity/RefreshToken.java
+
+  package com.novacart.userauthservice.entity;
+
+  import jakarta.persistence.*;
+  import lombok.*;
+  import java.time.Instant;
+
+  @Entity
+  @Table(name = "refresh_tokens")
+  @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
+  public class RefreshToken {
+
+      @Id
+      @GeneratedValue(strategy = GenerationType.IDENTITY)
+      private Long id;
+
+      @Column(nullable = false, unique = true)
+      private String token;
+
+      @Column(nullable = false)
+      private String username;
+
+      @Column(nullable = false)
+      private Instant expiresAt;
+
+      @Column(nullable = false)
+      private boolean revoked = false;
+  }
+
+────────────────────────────────────────────────────────────────
+TASK 4 — Create RefreshTokenRepository
+────────────────────────────────────────────────────────────────
+Create new file at:
+  com/novacart/userauthservice/repository/RefreshTokenRepository.java
+
+  package com.novacart.userauthservice.repository;
+
+  import com.novacart.userauthservice.entity.RefreshToken;
+  import org.springframework.data.jpa.repository.JpaRepository;
+  import java.util.Optional;
+
+  public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long> {
+      Optional<RefreshToken> findByToken(String token);
+      void deleteByUsername(String username);
+  }
+
+────────────────────────────────────────────────────────────────
+TASK 5 — Create RedisConfig for user-auth-service
+────────────────────────────────────────────────────────────────
+Create new file at:
+  com/novacart/userauthservice/config/RedisConfig.java
+
+  package com.novacart.userauthservice.config;
+
+  import org.springframework.context.annotation.Bean;
+  import org.springframework.context.annotation.Configuration;
+  import org.springframework.data.redis.connection.RedisConnectionFactory;
+  import org.springframework.data.redis.core.StringRedisTemplate;
+
+  @Configuration
+  public class RedisConfig {
+      @Bean
+      public StringRedisTemplate stringRedisTemplate(RedisConnectionFactory factory) {
+          return new StringRedisTemplate(factory);
+      }
+  }
+
+────────────────────────────────────────────────────────────────
+TASK 6 — Add methods to existing JwtService interface
+────────────────────────────────────────────────────────────────
+Open the existing JwtService.java interface.
+DO NOT remove any existing method declarations.
+Append these three method signatures to the interface:
+
+  String generateRefreshToken(String username);
+  boolean validateRefreshToken(String token);
+  String getUsernameFromRefreshToken(String token);
+
+────────────────────────────────────────────────────────────────
+TASK 7 — Implement new methods in existing JwtServiceImpl
+────────────────────────────────────────────────────────────────
+Open the existing JwtServiceImpl.java.
+DO NOT change or remove any existing code.
+
+Add this constant after the existing constants:
+  private static final long REFRESH_TOKEN_EXPIRY_MS = 7L * 24 * 60 * 60 * 1000;
+
+Add these three methods at the end of the class body.
+They reuse the existing getSigningKey() method that is already there:
+
+  @Override
+  public String generateRefreshToken(String username) {
+      return Jwts.builder()
+          .setSubject(username)
+          .setIssuedAt(new Date())
+          .setExpiration(new Date(System.currentTimeMillis() + REFRESH_TOKEN_EXPIRY_MS))
+          .signWith(getSigningKey(), SignatureAlgorithm.HS256)
+          .compact();
+  }
+
+  @Override
+  public boolean validateRefreshToken(String token) {
+      try {
+          Jwts.parser().verifyWith(getSigningKey()).build().parseSignedClaims(token);
+          return true;
+      } catch (Exception e) { return false; }
+  }
+
+  @Override
+  public String getUsernameFromRefreshToken(String token) {
+      return Jwts.parser().verifyWith(getSigningKey()).build()
+          .parseSignedClaims(token).getPayload().getSubject();
+  }
+
+────────────────────────────────────────────────────────────────
+TASK 8 — Create RefreshTokenService
+────────────────────────────────────────────────────────────────
+Create new file at:
+  com/novacart/userauthservice/service/RefreshTokenService.java
+
+  package com.novacart.userauthservice.service;
+
+  import com.novacart.userauthservice.entity.RefreshToken;
+  import com.novacart.userauthservice.repository.RefreshTokenRepository;
+  import lombok.RequiredArgsConstructor;
+  import org.springframework.data.redis.core.StringRedisTemplate;
+  import org.springframework.stereotype.Service;
+  import java.time.Duration;
+  import java.time.Instant;
+
+  @Service
+  @RequiredArgsConstructor
+  public class RefreshTokenService {
+
+      private final RefreshTokenRepository refreshTokenRepository;
+      private final JwtService jwtService;
+      private final StringRedisTemplate redisTemplate;
+
+      private static final String BLACKLIST_PREFIX = "blacklist:";
+      private static final long REFRESH_TTL_DAYS = 7;
+
+      public RefreshToken create(String username) {
+          refreshTokenRepository.deleteByUsername(username);
+          String token = jwtService.generateRefreshToken(username);
+          return refreshTokenRepository.save(
+              RefreshToken.builder()
+                  .token(token)
+                  .username(username)
+                  .expiresAt(Instant.now().plus(Duration.ofDays(REFRESH_TTL_DAYS)))
+                  .revoked(false)
+                  .build()
+          );
+      }
+
+      public boolean isBlacklisted(String token) {
+          return Boolean.TRUE.equals(redisTemplate.hasKey(BLACKLIST_PREFIX + token));
+      }
+
+      public void blacklist(String token, Duration ttl) {
+          redisTemplate.opsForValue().set(BLACKLIST_PREFIX + token, "revoked", ttl);
+      }
+
+      public RefreshToken validate(String token) {
+          if (isBlacklisted(token)) throw new RuntimeException("Token is blacklisted");
+          return refreshTokenRepository.findByToken(token)
+              .filter(rt -> !rt.isRevoked())
+              .filter(rt -> rt.getExpiresAt().isAfter(Instant.now()))
+              .orElseThrow(() -> new RuntimeException("Invalid or expired refresh token"));
+      }
+
+      public void revokeAllForUser(String username) {
+          refreshTokenRepository.deleteByUsername(username);
+      }
+  }
+
+────────────────────────────────────────────────────────────────
+TASK 9 — Update existing AuthServiceImpl to issue refresh token on login
+────────────────────────────────────────────────────────────────
+Open the existing AuthServiceImpl.java.
+Find the login method. Locate the line where the HttpOnly cookie
+named "token" is added to the response.
+Immediately AFTER that line (do not change anything before it),
+add:
+
+  RefreshToken rt = refreshTokenService.create(authentication.getName());
+  Cookie refreshCookie = new Cookie("refreshToken", rt.getToken());
+  refreshCookie.setHttpOnly(true);
+  refreshCookie.setPath("/api/v1/auth/refresh");
+  refreshCookie.setMaxAge(604800);
+  response.addCookie(refreshCookie);
+
+Inject RefreshTokenService via constructor injection (add it to the
+existing @RequiredArgsConstructor or constructor — do not change
+other injected fields).
+
+────────────────────────────────────────────────────────────────
+TASK 10 — Add /refresh endpoint to existing AuthController
+────────────────────────────────────────────────────────────────
+Open the existing AuthController.java.
+DO NOT change any existing endpoint.
+Add this new endpoint method to the class:
+
+  @PostMapping("/refresh")
+  public ResponseEntity<ApiResponse<String>> refresh(
+          @CookieValue(name = "refreshToken", required = false) String refreshToken,
+          HttpServletResponse response) {
+
+      if (refreshToken == null) {
+          return ResponseEntity.status(401)
+              .body(new ApiResponse<>(LocalDateTime.now(), "No refresh token", 401));
+      }
+
+      RefreshToken rt = refreshTokenService.validate(refreshToken);
+
+      refreshTokenService.blacklist(refreshToken, Duration.ofDays(7));
+      refreshTokenService.revokeAllForUser(rt.getUsername());
+
+      String newAccess = jwtService.generateToken(rt.getUsername());
+      RefreshToken newRt = refreshTokenService.create(rt.getUsername());
+
+      Cookie accessCookie = new Cookie("token", newAccess);
+      accessCookie.setHttpOnly(true);
+      accessCookie.setPath("/");
+      accessCookie.setMaxAge(1800);
+
+      Cookie rtCookie = new Cookie("refreshToken", newRt.getToken());
+      rtCookie.setHttpOnly(true);
+      rtCookie.setPath("/api/v1/auth/refresh");
+      rtCookie.setMaxAge(604800);
+
+      response.addCookie(accessCookie);
+      response.addCookie(rtCookie);
+
+      return ResponseEntity.ok(
+          new ApiResponse<>(LocalDateTime.now(), "Token refreshed", 200)
+      );
+  }
+
+────────────────────────────────────────────────────────────────
+TASK 11 — Whitelist /refresh in AuthConfig
+────────────────────────────────────────────────────────────────
+Open the existing AuthConfig.java.
+Find the permitAll() chain.
+Add this entry — do not remove any existing entry:
+  .requestMatchers("/api/v1/auth/refresh").permitAll()
+
+────────────────────────────────────────────────────────────────
+TASK 12 — Whitelist /refresh in gateway RouteValidator
+────────────────────────────────────────────────────────────────
+Open novacart-gateway/.../filter/RouteValidator.java.
+Find the openApiEndpoints list.
+Add this entry — do not remove any existing entry:
+  "/api/v1/auth/refresh"
+
+────────────────────────────────────────────────────────────────
+TASK 13 — Add Redis env vars to docker-compose.yml
+────────────────────────────────────────────────────────────────
+Open docker-compose.yml.
+Find the user-auth-service container definition.
+Add these two lines to its environment block — do not change
+any other service's environment block:
+  - SPRING_REDIS_HOST=redis
+  - SPRING_REDIS_PORT=6379
+
+Also add redis to the depends_on block of user-auth-service
+if it is not already there.
+
+────────────────────────────────────────────────────────────────
+STOP HERE. Do not proceed to Step 5 until this checklist passes:
+────────────────────────────────────────────────────────────────
+[ ] user-auth-service builds with: mvn clean package -pl user-auth-service
+[ ] POST /api/v1/auth/token now sets TWO HttpOnly cookies:
+    "token" (path=/) and "refreshToken" (path=/api/v1/auth/refresh)
+[ ] POST /api/v1/auth/refresh with a valid refreshToken cookie
+    returns 200 and rotates both cookies
+[ ] POST /api/v1/auth/refresh without a cookie returns 401
+[ ] No existing endpoints are broken
+
+
+
+
+═══════════════════════════════════════════════════════════════
+STEP 5 OF 7 — REDIS TOKEN BLACKLIST
+═══════════════════════════════════════════════════════════════
+Paste this block ONLY after Step 4 checklist passes.
+───────────────────────────────────────────────────────────────
+
+The blacklist is already implemented inside RefreshTokenService
+from Step 4. This step verifies it is wired correctly and adds
+a blacklist check to the gateway authentication filter.
+
+CONTEXT:
+- Blacklist key pattern: "blacklist:{token-value}"
+- Blacklist value: "revoked"
+- TTL = token's remaining lifetime
+- The same single Redis instance at port 6379 is used by all services.
+- The gateway currently validates tokens using JwtUtil.validateToken().
+  We need it to also check the Redis blacklist on every request.
+
+────────────────────────────────────────────────────────────────
+TASK 1 — Add Redis dependency to novacart-gateway/pom.xml
+────────────────────────────────────────────────────────────────
+Open novacart-gateway/pom.xml.
+Add inside <dependencies> — NO version tag:
+
+  <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-data-redis</artifactId>
+  </dependency>
+
+────────────────────────────────────────────────────────────────
+TASK 2 — Add Redis config to gateway application.yml
+────────────────────────────────────────────────────────────────
+Open novacart-gateway/src/main/resources/application.yml.
+Add inside the existing spring: block:
+
+  redis:
+    host: ${SPRING_REDIS_HOST:redis}
+    port: ${SPRING_REDIS_PORT:6379}
+
+────────────────────────────────────────────────────────────────
+TASK 3 — Create RedisConfig in the gateway
+────────────────────────────────────────────────────────────────
+Create new file at:
+  com/novacart/gateway/config/RedisConfig.java
+
+  package com.novacart.gateway.config;
+
+  import org.springframework.context.annotation.Bean;
+  import org.springframework.context.annotation.Configuration;
+  import org.springframework.data.redis.connection.RedisConnectionFactory;
+  import org.springframework.data.redis.core.StringRedisTemplate;
+
+  @Configuration
+  public class RedisConfig {
+      @Bean
+      public StringRedisTemplate stringRedisTemplate(RedisConnectionFactory factory) {
+          return new StringRedisTemplate(factory);
+      }
+  }
+
+────────────────────────────────────────────────────────────────
+TASK 4 — Update existing AuthenticationFilter to check blacklist
+────────────────────────────────────────────────────────────────
+Open the existing AuthenticationFilter.java in the gateway.
+DO NOT change any existing logic.
+
+Inject StringRedisTemplate via @Autowired or constructor injection.
+
+Find the location where the token is validated (the call to
+jwtUtil.validateToken()). Immediately AFTER the token is extracted
+from the cookie and BEFORE the downstream request proceeds, add
+this check:
+
+  String blacklistKey = "blacklist:" + token;
+  if (Boolean.TRUE.equals(redisTemplate.hasKey(blacklistKey))) {
+      exchange.getResponse().setStatusCode(HttpStatus.UNAUTHORIZED);
+      return exchange.getResponse().setComplete();
+  }
+
+This ensures that blacklisted access tokens (from logout) are
+rejected at the gateway before reaching any service.
+
+────────────────────────────────────────────────────────────────
+TASK 5 — Add Redis env vars to gateway in docker-compose.yml
+────────────────────────────────────────────────────────────────
+Open docker-compose.yml.
+Find the novacart-gateway container definition.
+Add to its environment block:
+  - SPRING_REDIS_HOST=redis
+  - SPRING_REDIS_PORT=6379
+
+Add redis to the gateway's depends_on if not already present.
+
+────────────────────────────────────────────────────────────────
+STOP HERE. Do not proceed to Step 6 until this checklist passes:
+────────────────────────────────────────────────────────────────
+[ ] novacart-gateway builds with: mvn clean package -pl novacart-gateway
+[ ] Existing protected endpoints still work normally (no regression)
+[ ] Redis CLI command: KEYS blacklist:* (should be empty before any logout)
+[ ] If you manually set a blacklist key in Redis and then call a
+    protected endpoint with that token, you get 401 from the gateway
+
+
+
+
+═══════════════════════════════════════════════════════════════
+STEP 6 OF 7 — LOGOUT WITH TOKEN INVALIDATION
+═══════════════════════════════════════════════════════════════
+Paste this block ONLY after Step 5 checklist passes.
+───────────────────────────────────────────────────────────────
+
+You are working in both user-auth-service (backend) and
+admin-dashboard (frontend). Do NOT touch catalog-service,
+purchase-service, or any other service in this step.
+
+────────────────────────────────────────────────────────────────
+TASK 1 — Add /logout endpoint to existing AuthController.java
+────────────────────────────────────────────────────────────────
+Open the existing AuthController.java.
+DO NOT change any existing endpoint.
+Add this new method:
+
+  @PostMapping("/logout")
+  public ResponseEntity<ApiResponse<String>> logout(
+          @CookieValue(name = "token", required = false) String accessToken,
+          @CookieValue(name = "refreshToken", required = false) String refreshToken,
+          HttpServletResponse response) {
+
+      if (accessToken != null) {
+          refreshTokenService.blacklist(accessToken, Duration.ofMinutes(30));
+      }
+      if (refreshToken != null) {
+          refreshTokenService.blacklist(refreshToken, Duration.ofDays(7));
+          try {
+              String username = jwtService.getUsernameFromRefreshToken(refreshToken);
+              refreshTokenService.revokeAllForUser(username);
+          } catch (Exception ignored) {}
+      }
+
+      Cookie clearAccess = new Cookie("token", "");
+      clearAccess.setHttpOnly(true);
+      clearAccess.setPath("/");
+      clearAccess.setMaxAge(0);
+
+      Cookie clearRefresh = new Cookie("refreshToken", "");
+      clearRefresh.setHttpOnly(true);
+      clearRefresh.setPath("/api/v1/auth/refresh");
+      clearRefresh.setMaxAge(0);
+
+      response.addCookie(clearAccess);
+      response.addCookie(clearRefresh);
+
+      return ResponseEntity.ok(
+          new ApiResponse<>(LocalDateTime.now(), "Logged out successfully", 200)
+      );
+  }
+
+────────────────────────────────────────────────────────────────
+TASK 2 — Whitelist /logout in AuthConfig
+────────────────────────────────────────────────────────────────
+Open the existing AuthConfig.java.
+Find the permitAll() chain.
+Add — do not remove any existing entry:
+  .requestMatchers("/api/v1/auth/logout").permitAll()
+
+────────────────────────────────────────────────────────────────
+TASK 3 — Whitelist /logout in gateway RouteValidator
+────────────────────────────────────────────────────────────────
+Open novacart-gateway/.../filter/RouteValidator.java.
+Find the openApiEndpoints list.
+Add — do not remove any existing entry:
+  "/api/v1/auth/logout"
+
+────────────────────────────────────────────────────────────────
+TASK 4 — Update AuthContext logout in the frontend
+────────────────────────────────────────────────────────────────
+Open admin-dashboard/src/context/AuthContext.jsx.
+Replace the current logout function inside AuthProvider with:
+
+  const logout = async () => {
+    try { await logoutApi() } catch { /* clear state regardless */ }
+    setUser(null)
+    window.location.href = '/login'
+  }
+
+Make sure logoutApi is imported at the top of the file:
+  import { getCurrentUser, logout as logoutApi } from '../api/authService'
+
+────────────────────────────────────────────────────────────────
+STOP HERE. Do not proceed to Step 7 until this checklist passes:
+────────────────────────────────────────────────────────────────
+[ ] user-auth-service and novacart-gateway rebuild without errors
+[ ] Click Logout in the sidebar → redirects to /login
+[ ] After logout, both "token" and "refreshToken" cookies are gone
+    (check DevTools > Application > Cookies)
+[ ] After logout, calling GET /api/v1/orders returns 401 (not 200)
+[ ] Redis CLI: KEYS blacklist:* shows two entries after logout
+    (one for the access token, one for the refresh token)
+[ ] Logging back in works normally after logout
+
+
+
+
+═══════════════════════════════════════════════════════════════
+STEP 7 OF 7 — AI PRODUCT RECOMMENDATIONS
+═══════════════════════════════════════════════════════════════
+Paste this block ONLY after Step 6 checklist passes.
+───────────────────────────────────────────────────────────────
+
+You are working inside /novacart/catalog-service.
+Do NOT touch user-auth-service, purchase-service, the gateway
+auth filters, or the frontend routing in this step.
+
+CRITICAL RULES:
+- ProductRepository already exists — do NOT create a new one.
+- RedisTemplate<String, Object> bean already exists in
+  catalog-service's RedisConfig.java — do NOT declare a new one.
+  Inject the existing bean.
+- ProductRedis class already exists — use it as the return type.
+- The existing product endpoints (GET /api/v1/products, etc.)
+  must not be changed.
+- If OpenAI fails for any reason, return an empty list.
+  Never throw a 500 error from this endpoint.
+- Do NOT use LangChain, vector databases, or any AI framework
+  other than the OpenAI Java SDK.
+
+────────────────────────────────────────────────────────────────
+TASK 1 — Add OpenAI dependency to catalog-service/pom.xml
+────────────────────────────────────────────────────────────────
+Open catalog-service/pom.xml.
+Add inside <dependencies>:
+
+  <dependency>
+      <groupId>com.openai</groupId>
+      <artifactId>openai-java</artifactId>
+      <version>2.1.0</version>
+  </dependency>
+
+────────────────────────────────────────────────────────────────
+TASK 2 — Add OPENAI_API_KEY to docker-compose.yml
+────────────────────────────────────────────────────────────────
+Open docker-compose.yml.
+Find the catalog-service container definition.
+Add to its environment block — do not change any other service:
+  - OPENAI_API_KEY=${OPENAI_API_KEY}
+
+Add OPENAI_API_KEY=sk-your-key-here to your .env file in the
+project root. Never hardcode it in source files.
+
+────────────────────────────────────────────────────────────────
+TASK 3 — Create OpenAIConfig.java
+────────────────────────────────────────────────────────────────
+Create new file at:
+  com/novacart/catalogservice/config/OpenAIConfig.java
+
+  package com.novacart.catalogservice.config;
+
+  import com.openai.client.OpenAIClient;
+  import com.openai.client.okhttp.OpenAIOkHttpClient;
+  import org.springframework.beans.factory.annotation.Value;
+  import org.springframework.context.annotation.Bean;
+  import org.springframework.context.annotation.Configuration;
+
+  @Configuration
+  public class OpenAIConfig {
+
+      @Value("${OPENAI_API_KEY}")
+      private String apiKey;
+
+      @Bean
+      public OpenAIClient openAIClient() {
+          return OpenAIOkHttpClient.builder()
+              .apiKey(apiKey)
+              .build();
+      }
+  }
+
+────────────────────────────────────────────────────────────────
+TASK 4 — Create RecommendationRequestDto.java
+────────────────────────────────────────────────────────────────
+Create new file at:
+  com/novacart/catalogservice/dto/RecommendationRequestDto.java
+
+  package com.novacart.catalogservice.dto;
+
+  import lombok.Data;
+
+  @Data
+  public class RecommendationRequestDto {
+      private Long productId;
+      private String category;
+      private int limit = 5;
+  }
+
+────────────────────────────────────────────────────────────────
+TASK 5 — Create RecommendationService interface
+────────────────────────────────────────────────────────────────
+Create new file at:
+  com/novacart/catalogservice/service/RecommendationService.java
+
+  package com.novacart.catalogservice.service;
+
+  import com.novacart.catalogservice.dto.RecommendationRequestDto;
+  import com.novacart.catalogservice.redis.ProductRedis;
+  import java.util.List;
+
+  public interface RecommendationService {
+      List<ProductRedis> getRecommendations(RecommendationRequestDto request);
+  }
+
+────────────────────────────────────────────────────────────────
+TASK 6 — Create RecommendationServiceImpl.java
+────────────────────────────────────────────────────────────────
+Create new file at:
+  com/novacart/catalogservice/service/impl/RecommendationServiceImpl.java
+
+  package com.novacart.catalogservice.service.impl;
+
+  import com.novacart.catalogservice.dto.RecommendationRequestDto;
+  import com.novacart.catalogservice.redis.ProductRedis;
+  import com.novacart.catalogservice.repository.ProductRepository;
+  import com.novacart.catalogservice.service.RecommendationService;
+  import com.openai.client.OpenAIClient;
+  import com.openai.models.ChatCompletionCreateParams;
+  import com.openai.models.ChatCompletionUserMessageParam;
+  import lombok.RequiredArgsConstructor;
+  import lombok.extern.slf4j.Slf4j;
+  import org.springframework.data.redis.core.RedisTemplate;
+  import org.springframework.stereotype.Service;
+  import java.time.Duration;
+  import java.util.Collections;
+  import java.util.List;
+  import java.util.stream.Collectors;
+
+  @Slf4j
+  @Service
+  @RequiredArgsConstructor
+  public class RecommendationServiceImpl implements RecommendationService {
+
+      private final OpenAIClient openAIClient;
+      private final ProductRepository productRepository;
+      private final RedisTemplate<String, Object> redisTemplate;
+
+      private static final String CACHE_PREFIX = "Recommendations:";
+      private static final Duration CACHE_TTL = Duration.ofHours(24);
+
+      @Override
+      public List<ProductRedis> getRecommendations(RecommendationRequestDto request) {
+          String cacheKey = CACHE_PREFIX + (request.getProductId() != null
+              ? request.getProductId() : request.getCategory());
+
+          Object cached = redisTemplate.opsForValue().get(cacheKey);
+          if (cached instanceof List<?> list && !list.isEmpty()) {
+              log.info("Recommendations cache hit: {}", cacheKey);
+              return (List<ProductRedis>) list;
+          }
+
+          List<String> productNames = productRepository.findAll().stream()
+              .limit(20)
+              .map(p -> p.getName() + " (category: " + p.getCategoryName() + ")")
+              .collect(Collectors.toList());
+
+          String userQuery = request.getProductId() != null
+              ? "Products similar to product ID " + request.getProductId()
+              : "Top products in category: " + request.getCategory();
+
+          String prompt = String.format(
+              "You are a product recommendation engine. Available products: [%s]. " +
+              "Return a JSON array of product name strings (max %d) for: %s. " +
+              "Return ONLY the JSON array, no explanation.",
+              String.join(", ", productNames), request.getLimit(), userQuery
+          );
+
+          try {
+              var completion = openAIClient.chat().completions().create(
+                  ChatCompletionCreateParams.builder()
+                      .model("gpt-4o-mini")
+                      .maxTokens(200)
+                      .addMessage(ChatCompletionUserMessageParam.builder()
+                          .content(prompt).build())
+                      .build()
+              );
+
+              String responseText = completion.choices().get(0)
+                  .message().content().orElse("[]");
+
+              List<ProductRedis> results = productRepository.findAll().stream()
+                  .filter(p -> responseText.contains(p.getName()))
+                  .limit(request.getLimit())
+                  .map(p -> ProductRedis.builder()
+                      .id(p.getId())
+                      .name(p.getName())
+                      .price(p.getPrice())
+                      .build())
+                  .collect(Collectors.toList());
+
+              redisTemplate.opsForValue().set(cacheKey, results, CACHE_TTL);
+              return results;
+
+          } catch (Exception e) {
+              log.error("OpenAI recommendation failed: {}", e.getMessage());
+              return Collections.emptyList();
+          }
+      }
+  }
+
+────────────────────────────────────────────────────────────────
+TASK 7 — Create RecommendationController.java
+────────────────────────────────────────────────────────────────
+Create new file at:
+  com/novacart/catalogservice/controller/RecommendationController.java
+
+  package com.novacart.catalogservice.controller;
+
+  import com.novacart.catalogservice.dto.RecommendationRequestDto;
+  import com.novacart.catalogservice.redis.ProductRedis;
+  import com.novacart.catalogservice.service.RecommendationService;
+  import com.novacart.commonlib.dto.ApiResponse;
+  import lombok.RequiredArgsConstructor;
+  import org.springframework.http.ResponseEntity;
+  import org.springframework.web.bind.annotation.*;
+  import java.time.LocalDateTime;
+  import java.util.List;
+
+  @RestController
+  @RequestMapping("/api/v1/products")
+  @RequiredArgsConstructor
+  public class RecommendationController {
+
+      private final RecommendationService recommendationService;
+
+      @PostMapping("/recommendations")
+      public ResponseEntity<ApiResponse<List<ProductRedis>>> recommend(
+              @RequestBody RecommendationRequestDto request) {
+          List<ProductRedis> results = recommendationService.getRecommendations(request);
+          return ResponseEntity.ok(
+              new ApiResponse<>(LocalDateTime.now(), results, 200)
+          );
+      }
+  }
+
+────────────────────────────────────────────────────────────────
+TASK 8 — Add gateway route for recommendations
+────────────────────────────────────────────────────────────────
+Open novacart-gateway/src/main/resources/application.yml.
+Find the routes: list. Find the LAST route entry that belongs to
+catalog-service (PRODUCT-SERVICE).
+Append this new route AFTER it — do not change any existing route:
+
+  - id: catalog-service-recommendations
+    uri: lb://PRODUCT-SERVICE
+    predicates:
+      - Path=/api/v1/products/recommendations
+    filters:
+      - AuthenticationFilter
+
+────────────────────────────────────────────────────────────────
+TASK 9 — Add recommendations call to frontend productService
+────────────────────────────────────────────────────────────────
+Open admin-dashboard/src/api/productService.js.
+Add this function at the end — do not change anything existing:
+
+  export const getRecommendations = (productId, category, limit = 5) =>
+    api.post('/v1/products/recommendations', { productId, category, limit })
+
+────────────────────────────────────────────────────────────────
+FINAL CHECKLIST — All 7 steps complete when this passes:
+────────────────────────────────────────────────────────────────
+[ ] catalog-service builds: mvn clean package -pl catalog-service
+[ ] POST /api/v1/products/recommendations
+    body: { "category": "Electronics", "limit": 3 }
+    returns: { "data": [...], "statusCode": 200 }
+[ ] Same request a second time returns from Redis cache
+    (catalog-service log shows: "Recommendations cache hit")
+[ ] With OPENAI_API_KEY removed from .env: returns { "data": [], "statusCode": 200 }
+    — no 500 error
+[ ] All existing product endpoints still work (GET /api/v1/products etc.)
+[ ] Full end-to-end: login → dashboard loads → logout → 401 on protected route
