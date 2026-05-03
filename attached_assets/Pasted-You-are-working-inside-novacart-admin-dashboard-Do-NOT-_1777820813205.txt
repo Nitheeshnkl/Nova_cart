@@ -1,0 +1,115 @@
+You are working inside /novacart/admin-dashboard. Do NOT touch any backend files in this step.
+CRITICAL FACTS:
+The backend uses HttpOnly cookie authentication. The cookie is named "token". JavaScript cannot read it — this is intentional.
+Every Axios request MUST include withCredentials: true or the browser will not send the cookie and every request will get 401.
+Login endpoint: POST /api/v1/auth/token body: { username, password }
+Current user endpoint: GET /api/v1/auth/me (requires cookie)
+After login the server sets the HttpOnly cookie automatically. The frontend does NOT store any token in localStorage or state.
+All API responses follow: { "timestamp":"...", "data":{...}, "statusCode":200 } Always access response.data.data for the payload.
+DO NOT use Redux. Use React Context API only.
+DO NOT use TypeScript.
+──────────────────────────────────────────────────────────────── TASK 1 — src/api/axiosInstance.js ────────────────────────────────────────────────────────────────
+import axios from 'axios'
+const api = axios.create({ baseURL: '/api', withCredentials: true, headers: { 'Content-Type': 'application/json' } })
+api.interceptors.response.use( res => res, err => { if (err.response?.status === 401) { window.location.href = '/login' } return Promise.reject(err) } )
+export default api
+──────────────────────────────────────────────────────────────── TASK 2 — src/api/authService.js ────────────────────────────────────────────────────────────────
+import api from './axiosInstance'
+export const login = (username, password) => api.post('/v1/auth/token', { username, password })
+export const logout = () => api.post('/v1/auth/logout')
+export const getCurrentUser = () => api.get('/v1/auth/me')
+──────────────────────────────────────────────────────────────── TASK 3 — src/context/AuthContext.jsx ────────────────────────────────────────────────────────────────
+import { createContext, useContext, useState, useEffect } from 'react' import { getCurrentUser } from '../api/authService'
+const AuthContext = createContext(null)
+export function AuthProvider({ children }) { const [user, setUser] = useState(null) const [loading, setLoading] = useState(true)
+useEffect(() => {
+  getCurrentUser()
+    .then(res => setUser(res.data.data))
+    .catch(() => setUser(null))
+    .finally(() => setLoading(false))
+}, [])
+
+const login = (userData) => setUser(userData)
+const logout = () => setUser(null)
+
+return (
+  <AuthContext.Provider value={{
+    user, loading, login, logout,
+    isAuthenticated: !!user
+  }}>
+    {children}
+  </AuthContext.Provider>
+)
+}
+export const useAuth = () => useContext(AuthContext)
+──────────────────────────────────────────────────────────────── TASK 4 — src/hooks/useAuth.js ────────────────────────────────────────────────────────────────
+export { useAuth } from '../context/AuthContext'
+──────────────────────────────────────────────────────────────── TASK 5 — src/routes/ProtectedRoute.jsx ────────────────────────────────────────────────────────────────
+import { Navigate } from 'react-router-dom' import { useAuth } from '../context/AuthContext'
+export default function ProtectedRoute({ children }) { const { isAuthenticated, loading } = useAuth() if (loading) return <div className="text-white p-8">Loading...</div> if (!isAuthenticated) return <Navigate to="/login" replace /> return children }
+──────────────────────────────────────────────────────────────── TASK 6 — src/pages/LoginPage.jsx ────────────────────────────────────────────────────────────────
+import { useState } from 'react' import { useNavigate } from 'react-router-dom' import { login as loginApi, getCurrentUser } from '../api/authService' import { useAuth } from '../context/AuthContext'
+export default function LoginPage() { const [form, setForm] = useState({ username: '', password: '' }) const [error, setError] = useState('') const [loading, setLoading] = useState(false) const { login } = useAuth() const navigate = useNavigate()
+const handleSubmit = async (e) => {
+  e.preventDefault()
+  setLoading(true)
+  setError('')
+  try {
+    await loginApi(form.username, form.password)
+    const { data } = await getCurrentUser()
+    login(data.data)
+    navigate('/')
+  } catch {
+    setError('Invalid credentials. Please try again.')
+  } finally {
+    setLoading(false)
+  }
+}
+
+return (
+  <div className="min-h-screen bg-gray-950 flex items-center justify-center">
+    <div className="w-full max-w-md bg-gray-900 rounded-2xl shadow-xl p-8">
+      <h1 className="text-2xl font-bold text-white mb-1">NovaCart Admin</h1>
+      <p className="text-gray-400 text-sm mb-8">Sign in to your dashboard</p>
+      {error && (
+        <div className="mb-4 p-3 rounded-lg bg-red-900/40 text-red-400 text-sm">
+          {error}
+        </div>
+      )}
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div>
+          <label className="block text-sm text-gray-400 mb-1">Username</label>
+          <input
+            type="text"
+            value={form.username}
+            onChange={e => setForm({ ...form, username: e.target.value })}
+            className="w-full bg-gray-800 text-white rounded-lg px-4 py-2.5 border border-gray-700 focus:outline-none focus:border-indigo-500"
+            required
+          />
+        </div>
+        <div>
+          <label className="block text-sm text-gray-400 mb-1">Password</label>
+          <input
+            type="password"
+            value={form.password}
+            onChange={e => setForm({ ...form, password: e.target.value })}
+            className="w-full bg-gray-800 text-white rounded-lg px-4 py-2.5 border border-gray-700 focus:outline-none focus:border-indigo-500"
+            required
+          />
+        </div>
+        <button
+          type="submit"
+          disabled={loading}
+          className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 rounded-lg transition disabled:opacity-50"
+        >
+          {loading ? 'Signing in...' : 'Sign In'}
+        </button>
+      </form>
+    </div>
+  </div>
+)
+}
+──────────────────────────────────────────────────────────────── TASK 7 — Update src/App.jsx with AuthProvider + ProtectedRoute ────────────────────────────────────────────────────────────────
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom' import { AuthProvider } from './context/AuthContext' import ProtectedRoute from './routes/ProtectedRoute' import LoginPage from './pages/LoginPage' import DashboardPage from './pages/DashboardPage'
+export default function App() { return ( <AuthProvider> <BrowserRouter> <Routes> <Route path="/login" element={<LoginPage />} /> <Route path="/" element={ <ProtectedRoute><DashboardPage /></ProtectedRoute> } /> <Route path="*" element={<Navigate to="/" replace />} /> </Routes> </BrowserRouter> </AuthProvider> ) }
+──────────────────────────────────────────────────────────────── STOP HERE. Do not proceed to Step 3 until this checklist passes: ──────────────────────────────────────────────────────────────── [ ] http://localhost:5173 redirects to /login automatically [ ] Login form submits to POST /api/v1/auth/token (check Network tab) [ ] After successful login, browser redirects to / [ ] Wrong credentials shows the error message — no crash [ ] DevTools > Application > Cookies: "token" cookie appears after login and is marked HttpOnly (you cannot see its value in JS) [ ] No localStorage or sessionStorage entries for tokens
