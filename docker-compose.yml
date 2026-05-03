@@ -45,9 +45,9 @@ services:
       - shop-network
 
   # MySQL for Order Service
-  mysql-order-service:
+  mysql-purchase-service:
     image: mysql:8.0
-    container_name: mysql-order-service
+    container_name: mysql-purchase-service
     restart: always
     environment:
       MYSQL_ROOT_PASSWORD: root
@@ -55,14 +55,14 @@ services:
     ports:
       - "3307:3306" # Host port 3307 mapped to container port 3306
     volumes:
-      - mysql-order-service-data:/var/lib/mysql
+      - mysql-purchase-service-data:/var/lib/mysql
     networks:
       - shop-network
 
   # MySQL for Identity Service
-  mysql-identity-service:
+  mysql-user-auth-service:
     image: mysql:8.0
-    container_name: mysql-identity-service
+    container_name: mysql-user-auth-service
     restart: always
     environment:
       MYSQL_ROOT_PASSWORD: root
@@ -70,13 +70,13 @@ services:
     ports:
       - "3308:3306" # Host port 3308 mapped to container port 3306
     volumes:
-      - mysql-identity-service-data:/var/lib/mysql
+      - mysql-user-auth-service-data:/var/lib/mysql
     networks:
       - shop-network
 
-  mysql-payment-service:
+  mysql-transaction-service:
     image: mysql:8.0
-    container_name: mysql-payment-service
+    container_name: mysql-transaction-service
     restart: always
     environment:
       MYSQL_ROOT_PASSWORD: root
@@ -84,13 +84,13 @@ services:
     ports:
       - "3309:3306" # Host port 3308 mapped to container port 3306
     volumes:
-      - mysql-payment-service-data:/var/lib/mysql
+      - mysql-transaction-service-data:/var/lib/mysql
     networks:
       - shop-network
 
-  mysql-product-service:
+  mysql-catalog-service:
     image: mysql:8.0
-    container_name: mysql-product-service
+    container_name: mysql-catalog-service
     restart: always
     environment:
       MYSQL_ROOT_PASSWORD: root
@@ -98,7 +98,7 @@ services:
     ports:
       - "3310:3306" # Host port 3308 mapped to container port 3306
     volumes:
-      - mysql-product-service-data:/var/lib/mysql
+      - mysql-catalog-service-data:/var/lib/mysql
     networks:
       - shop-network
 
@@ -116,9 +116,9 @@ services:
     networks:
       - shop-network
   # Eureka Server
-  eureka-server:
-    image: springboot-kafka-microservices/eureka-server:latest
-    container_name: eureka-server
+  novacart-registry:
+    image: novacart/novacart-registry:latest
+    container_name: novacart-registry
     depends_on:
       - kafka
     ports:
@@ -129,90 +129,93 @@ services:
       - shop-network
 
   # API Gateway
-  api-gateway:
-    image: springboot-kafka-microservices/api-gateway:latest
-    container_name: api-gateway
+  novacart-gateway:
+    image: novacart/novacart-gateway:latest
+    container_name: novacart-gateway
     depends_on:
       - kafka
-      - eureka-server
+      - novacart-registry
     ports:
       - "9191:9191"
     environment:
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
-      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://novacart-registry:8761/eureka/
       SPRING_PROFILES_ACTIVE: docker
+      JWT_SECRET: ${JWT_SECRET:defaultSecretKeyForDockerDevOnlyNeedToBeLongEnough}
+      JWT_EXPIRATION: ${JWT_EXPIRATION:1800000}
+      JWT_REFRESH_EXPIRATION: ${JWT_REFRESH_EXPIRATION:604800000}
     networks:
       - shop-network
 
   # Order Service
-  order-service:
-    image: springboot-kafka-microservices/order-service:latest
-    container_name: order-service
+  purchase-service:
+    image: novacart/purchase-service:latest
+    container_name: purchase-service
     depends_on:
       - kafka
-      - mysql-order-service
-      - eureka-server
+      - mysql-purchase-service
+      - novacart-registry
     ports:
       - "8080:8080"
     environment:
-      SPRING_DATASOURCE_URL: jdbc:mysql://mysql-order-service:3306/order_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql-purchase-service:3306/order_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
       SPRING_DATASOURCE_USERNAME: root
       SPRING_DATASOURCE_PASSWORD: root
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
-      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://novacart-registry:8761/eureka/
       SPRING_PROFILES_ACTIVE: docker
     networks:
       - shop-network
 
-  email-service:
-    image: springboot-kafka-microservices/email-service:latest
-    container_name: email-service
+  notification-service:
+    image: novacart/notification-service:latest
+    container_name: notification-service
     depends_on:
       - kafka
-      - eureka-server
+      - novacart-registry
     ports:
       - "8086:8086"
     environment:
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
-      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://novacart-registry:8761/eureka/
       SPRING_PROFILES_ACTIVE: docker
     networks:
       - shop-network
 
-  payment-service:
-    image: springboot-kafka-microservices/payment-service:latest
-    container_name: payment-service
+  transaction-service:
+    image: novacart/transaction-service:latest
+    container_name: transaction-service
     depends_on:
       - kafka
-      - mysql-payment-service
-      - eureka-server
+      - mysql-transaction-service
+      - novacart-registry
     ports:
       - "8085:8085"
     environment:
-      SPRING_DATASOURCE_URL: jdbc:mysql://mysql-payment-service:3306/payment_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql-transaction-service:3306/payment_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
       SPRING_DATASOURCE_USERNAME: root
       SPRING_DATASOURCE_PASSWORD: root
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
-      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://novacart-registry:8761/eureka/
       SPRING_PROFILES_ACTIVE: docker
     networks:
       - shop-network
 
-  product-service:
-    image: springboot-kafka-microservices/product-service:latest
-    container_name: product-service
+  catalog-service:
+    image: novacart/catalog-service:latest
+    container_name: catalog-service
     depends_on:
       - kafka
-      - mysql-product-service
-      - eureka-server
+      - mysql-catalog-service
+      - novacart-registry
     ports:
       - "8084:8084"
     environment:
-      SPRING_DATASOURCE_URL: jdbc:mysql://mysql-product-service:3306/product_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql-catalog-service:3306/product_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
       SPRING_DATASOURCE_USERNAME: root
       SPRING_DATASOURCE_PASSWORD: root
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
-      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://novacart-registry:8761/eureka/
       SPRING_PROFILES_ACTIVE: docker
       SPRING_REDIS_HOST: redis
       SPRING_REDIS_PORT: 6379
@@ -221,12 +224,12 @@ services:
       - shop-network
 
   stock-service:
-    image: springboot-kafka-microservices/stock-service:latest
+    image: novacart/stock-service:latest
     container_name: stock-service
     depends_on:
       - kafka
       - mysql-stock-service
-      - eureka-server
+      - novacart-registry
     ports:
       - "8081:8081"
     environment:
@@ -234,35 +237,38 @@ services:
       SPRING_DATASOURCE_USERNAME: root
       SPRING_DATASOURCE_PASSWORD: root
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
-      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://novacart-registry:8761/eureka/
       SPRING_PROFILES_ACTIVE: docker
     networks:
       - shop-network
   # Identity Service
-  identity-service:
-    image: springboot-kafka-microservices/identity-service:latest
-    container_name: identity-service
+  user-auth-service:
+    image: novacart/user-auth-service:latest
+    container_name: user-auth-service
     depends_on:
       - kafka
-      - mysql-identity-service
-      - eureka-server
+      - mysql-user-auth-service
+      - novacart-registry
     ports:
       - "9898:9898"
     environment:
-      SPRING_DATASOURCE_URL: jdbc:mysql://mysql-identity-service:3306/user_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql-user-auth-service:3306/user_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
       SPRING_DATASOURCE_USERNAME: root
       SPRING_DATASOURCE_PASSWORD: root
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
-      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://novacart-registry:8761/eureka/
       SPRING_PROFILES_ACTIVE: docker
+      JWT_SECRET: ${JWT_SECRET:defaultSecretKeyForDockerDevOnlyNeedToBeLongEnough}
+      JWT_EXPIRATION: ${JWT_EXPIRATION:1800000}
+      JWT_REFRESH_EXPIRATION: ${JWT_REFRESH_EXPIRATION:604800000}
     networks:
       - shop-network
 
 volumes:
-  mysql-order-service-data:
-  mysql-identity-service-data:
-  mysql-product-service-data:
-  mysql-payment-service-data:
+  mysql-purchase-service-data:
+  mysql-user-auth-service-data:
+  mysql-catalog-service-data:
+  mysql-transaction-service-data:
   mysql-stock-service-data:
   redis-data:
 networks:
