@@ -1,0 +1,85 @@
+You are working inside /novacart/admin-dashboard. Do NOT touch any backend files in this step.
+CONTEXT:
+GET /api/v1/orders returns { data: [ ...orders ] } Each order has: id, status, totalAmount, createdAt
+GET /api/v1/products?page=0&size=10 returns { data: { content: [...products], totalElements, totalPages } } Each product has: id, name, price, categoryName
+If an API call fails (e.g. 403 for non-admin), catch the error silently and show fallback value — never crash the page.
+Do NOT add new backend endpoints. Aggregate data client-side.
+──────────────────────────────────────────────────────────────── TASK 1 — src/api/productService.js ────────────────────────────────────────────────────────────────
+import api from './axiosInstance'
+export const getProducts = (page = 0, size = 10) => api.get(/v1/products?page=${page}&size=${size})
+export const getProduct = (id) => api.get(/v1/products/${id})
+export const searchProducts = (query) => api.get(/v1/products/search?q=${query})
+export const createProduct = (data) => api.post('/v1/products', data)
+export const updateProduct = (id, data) => api.put(/v1/products/update/${id}, data)
+export const deleteProduct = (id) => api.delete(/v1/products/${id})
+──────────────────────────────────────────────────────────────── TASK 2 — src/api/orderService.js ────────────────────────────────────────────────────────────────
+import api from './axiosInstance'
+export const getOrders = () => api.get('/v1/orders')
+export const getOrder = (id) => api.get(/v1/order/${id})
+export const updateOrderStatus = (id, status) => api.patch(/v1/order/update/status/${id}, { status })
+──────────────────────────────────────────────────────────────── TASK 3 — src/api/analyticsService.js (client-side aggregation only) ────────────────────────────────────────────────────────────────
+export function computeRevenue(orders = []) { return orders.reduce((sum, o) => sum + (o.totalAmount || 0), 0) }
+export function groupByStatus(orders = []) { return orders.reduce((acc, o) => { acc[o.status] = (acc[o.status] || 0) + 1 return acc }, {}) }
+export function groupByDay(orders = []) { return orders.reduce((acc, o) => { const day = o.createdAt?.substring(0, 10) || 'Unknown' acc[day] = (acc[day] || 0) + 1 return acc }, {}) }
+──────────────────────────────────────────────────────────────── TASK 4 — src/components/cards/StatCard.jsx ────────────────────────────────────────────────────────────────
+export default function StatCard({ title, value }) { return ( <div className="bg-gray-900 rounded-xl p-5 border border-gray-800"> <p className="text-gray-400 text-sm">{title}</p> <p className="text-3xl font-bold text-white mt-1"> {value ?? '—'} </p> </div> ) }
+──────────────────────────────────────────────────────────────── TASK 5 — src/components/ui/Spinner.jsx ────────────────────────────────────────────────────────────────
+export default function Spinner() { return ( <div className="flex items-center justify-center h-40"> <div className="w-8 h-8 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin" /> </div> ) }
+──────────────────────────────────────────────────────────────── TASK 6 — src/components/charts/OrderStatusChart.jsx ────────────────────────────────────────────────────────────────
+import { Doughnut } from 'react-chartjs-2'
+export default function OrderStatusChart({ data = {} }) { const labels = Object.keys(data) const values = Object.values(data) if (labels.length === 0) return ( <p className="text-gray-500 text-sm">No order data yet</p> ) return ( <Doughnut data={{ labels, datasets: [{ data: values, backgroundColor: ['#6366f1','#22d3ee','#f59e0b','#ef4444','#10b981'], }] }} options={{ plugins: { legend: { labels: { color: '#e5e7eb' } } } }} /> ) }
+──────────────────────────────────────────────────────────────── TASK 7 — src/components/charts/RevenueChart.jsx ────────────────────────────────────────────────────────────────
+import { Line } from 'react-chartjs-2'
+export default function RevenueChart({ data = {} }) { const labels = Object.keys(data).sort() const values = labels.map(k => data[k]) return ( <Line data={{ labels, datasets: [{ label: 'Orders per Day', data: values, borderColor: '#6366f1', backgroundColor: 'rgba(99,102,241,0.1)', tension: 0.3, fill: true, }] }} options={{ scales: { x: { ticks: { color: '#9ca3af' }, grid: { color: '#1f2937' } }, y: { ticks: { color: '#9ca3af' }, grid: { color: '#1f2937' } } }, plugins: { legend: { labels: { color: '#e5e7eb' } } } }} /> ) }
+──────────────────────────────────────────────────────────────── TASK 8 — src/components/layout/Layout.jsx ────────────────────────────────────────────────────────────────
+import { Outlet, Link } from 'react-router-dom' import { useAuth } from '../../context/AuthContext'
+export default function Layout() { const { user, logout } = useAuth() return ( <div className="min-h-screen bg-gray-950 flex"> <aside className="w-56 bg-gray-900 border-r border-gray-800 flex flex-col p-4"> <h1 className="text-white font-bold text-lg mb-8">NovaCart</h1> <nav className="flex-1 space-y-1"> <Link to="/" className="block px-3 py-2 rounded-lg text-gray-300 hover:bg-gray-800 hover:text-white text-sm">Dashboard</Link> <Link to="/products" className="block px-3 py-2 rounded-lg text-gray-300 hover:bg-gray-800 hover:text-white text-sm">Products</Link> <Link to="/orders" className="block px-3 py-2 rounded-lg text-gray-300 hover:bg-gray-800 hover:text-white text-sm">Orders</Link> <Link to="/analytics" className="block px-3 py-2 rounded-lg text-gray-300 hover:bg-gray-800 hover:text-white text-sm">Analytics</Link> </nav> <div className="mt-auto pt-4 border-t border-gray-800"> <p className="text-gray-500 text-xs mb-2">{user?.email}</p> <button onClick={logout} className="w-full text-left px-3 py-2 rounded-lg text-gray-400 hover:bg-gray-800 hover:text-white text-sm"> Logout </button> </div> </aside> <main className="flex-1 overflow-auto"> <Outlet /> </main> </div> ) }
+──────────────────────────────────────────────────────────────── TASK 9 — src/pages/DashboardPage.jsx ────────────────────────────────────────────────────────────────
+import { useEffect, useState } from 'react' import { getOrders } from '../api/orderService' import { getProducts } from '../api/productService' import { computeRevenue, groupByStatus, groupByDay } from '../api/analyticsService' import StatCard from '../components/cards/StatCard' import OrderStatusChart from '../components/charts/OrderStatusChart' import RevenueChart from '../components/charts/RevenueChart' import Spinner from '../components/ui/Spinner'
+export default function DashboardPage() { const [orders, setOrders] = useState([]) const [products, setProducts] = useState([]) const [loading, setLoading] = useState(true)
+useEffect(() => {
+  Promise.allSettled([
+    getOrders().then(r => setOrders(r.data.data || [])),
+    getProducts().then(r => setProducts(r.data.data?.content || []))
+  ]).finally(() => setLoading(false))
+}, [])
+
+if (loading) return <Spinner />
+
+return (
+  <div className="p-6 space-y-6">
+    <h2 className="text-xl font-bold text-white">Overview</h2>
+    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <StatCard title="Total Revenue" value={`$${computeRevenue(orders).toLocaleString()}`} />
+      <StatCard title="Total Orders" value={orders.length} />
+      <StatCard title="Total Products" value={products.length} />
+    </div>
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="bg-gray-900 rounded-xl p-5 border border-gray-800">
+        <h3 className="text-white font-semibold mb-4">Orders by Status</h3>
+        <OrderStatusChart data={groupByStatus(orders)} />
+      </div>
+      <div className="bg-gray-900 rounded-xl p-5 border border-gray-800">
+        <h3 className="text-white font-semibold mb-4">Daily Order Volume</h3>
+        <RevenueChart data={groupByDay(orders)} />
+      </div>
+    </div>
+  </div>
+)
+}
+──────────────────────────────────────────────────────────────── TASK 10 — src/pages/ProductsPage.jsx ──────────────────────────────────────────────────────────────── Implement a page that:
+Calls getProducts() on mount
+Shows a Spinner while loading
+Renders a table with columns: Name, Price, Category
+Handles errors silently (empty table, no crash)
+Uses Tailwind dark theme consistent with DashboardPage
+──────────────────────────────────────────────────────────────── TASK 11 — src/pages/OrdersPage.jsx ──────────────────────────────────────────────────────────────── Implement a page that:
+Calls getOrders() on mount
+Shows a Spinner while loading
+Renders a table with columns: Order ID, Status, Amount, Date
+Handles errors silently (empty table, no crash)
+Uses Tailwind dark theme consistent with DashboardPage
+──────────────────────────────────────────────────────────────── TASK 12 — Update App.jsx with full routing + Layout ────────────────────────────────────────────────────────────────
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom' import { AuthProvider } from './context/AuthContext' import ProtectedRoute from './routes/ProtectedRoute' import Layout from './components/layout/Layout' import LoginPage from './pages/LoginPage' import DashboardPage from './pages/DashboardPage' import ProductsPage from './pages/ProductsPage' import OrdersPage from './pages/OrdersPage'
+export default function App() { return ( <AuthProvider> <BrowserRouter> <Routes> <Route path="/login" element={<LoginPage />} /> <Route path="/" element={ <ProtectedRoute><Layout /></ProtectedRoute> }> <Route index element={<DashboardPage />} /> <Route path="products" element={<ProductsPage />} /> <Route path="orders" element={<OrdersPage />} /> </Route> <Route path="*" element={<Navigate to="/" replace />} /> </Routes> </BrowserRouter> </AuthProvider> ) }
+──────────────────────────────────────────────────────────────── STOP HERE. Do not proceed to Step 4  until this checklist passes: ([ ] Sidebar shows: Dashboard, Products, Orders, Logout [ ] Dashboard stat cards show real numbers (or 0 — not undefined) [ ] Charts render without any console errors [ ] /products shows a table of real products from the API [ ] /orders shows a table of real orders (or empty table if 403 — no crash) [ ] Logout button is visible in sidebar [ ] No backend files were touched in this step.) and wait for my confirmation
